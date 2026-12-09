@@ -398,7 +398,27 @@ def start_hand(wall, cfg):
     return list(p.counts), len(p.flowers)
 
 
-def play_deal(seed, target, m, cfg, est, vm):
+SUIT_VARIANTS = {
+    # On a plain deal a player picks the suit that suits the hand best.
+    "nine_gates": lambda: [(NineGatesPlan(x), ("nine_gates",)) for x in range(3)],
+    "full_flush": lambda: [(Plan("full_flush_%d" % x, 7, _suit_mask(x, False)), ("full_flush",))
+                           for x in range(3)],
+    "half_flush": lambda: [(Plan("half_flush_%d" % x, 3, _suit_mask(x, True)),
+                            ("half_flush", "full_flush")) for x in range(3)],
+    "jade_dragon": lambda: [(pl, (pl.name[5:] + "_dragon",)) for pl in JADE_PLANS],
+}
+
+
+def natural_plan(name, c0):
+    """Plan and hit items for chasing `name` from a plain deal: for suit
+    hands the suit closest at the deal (first suit on ties)."""
+    plan, _, _, hits = TARGETS[name]
+    if name in SUIT_VARIANTS:
+        plan, hits = min(SUIT_VARIANTS[name](), key=lambda ph: ph[0].shanten(c0, []))
+    return plan, hits
+
+
+def play_deal(seed, target, m, cfg, est, vm, only=None):
     """One row per chaser target played on this deal. target 'natural' =
     plain shuffle, chased for every target."""
     wall = build_wall(seed)
@@ -407,10 +427,10 @@ def play_deal(seed, target, m, cfg, est, vm):
         wall = place_hand(wall, SEAT, make_hand(rng, target, m), rng)
     c0, nflow = start_hand(wall, cfg)
     r_ev, net_ev = _play(wall, cfg, est, vm, seed)
-    names = list(TARGETS) if target == "natural" else [target]
+    names = (list(only or TARGETS)) if target == "natural" else [target]
     rows = []
     for name in names:
-        plan, _, _, hits = TARGETS[name]
+        plan, hits = natural_plan(name, c0) if target == "natural" else TARGETS[name][::3]
         r, net = _play(wall, cfg, est, vm, seed, plan)
         rows.append({
             "deal": target, "target": name, "m": m, "seed": seed,
@@ -434,7 +454,8 @@ FIELDS = ["deal", "target", "m", "seed", "start_dist", "flowers", "chase_net", "
 _W = {}
 
 
-def _init(cfg_path):
+def _init(cfg_path, only=None):
+    _W["only"] = only
     cfg = yaml_lite.load(cfg_path)
     ev = cfg["ev"]
     _W["cfg"] = cfg
@@ -444,7 +465,7 @@ def _init(cfg_path):
 
 def _job(args):
     seed, target, m = args
-    return play_deal(seed, target, m, _W["cfg"], _W["est"], _W["vm"])
+    return play_deal(seed, target, m, _W["cfg"], _W["est"], _W["vm"], _W.get("only"))
 
 
 def jobs_for(plan_name, n, seed_start):
@@ -460,7 +481,7 @@ def jobs_for(plan_name, n, seed_start):
     return out
 
 
-def _clean_resume(path):
+def _clean_resume(path, n_natural=None):
     """After an interrupted run (PC shut down mid-write), keep only jobs whose
     rows are all present and complete; rewrite the file without the rest.
     Returns the set of finished jobs."""
@@ -477,7 +498,7 @@ def _clean_resume(path):
             continue
         groups.setdefault(key, []).append(r)
     keep = {k: g for k, g in groups.items()
-            if len(g) == (len(TARGETS) if k[1] == "natural" else 1)}
+            if len(g) == ((n_natural or len(TARGETS)) if k[1] == "natural" else 1)}
     with open(path, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=FIELDS)
         w.writeheader()
@@ -496,12 +517,12 @@ def parse_ms(text):
     return out
 
 
-def run(cfg_path, jobs, workers, out_dir):
+def run(cfg_path, jobs, workers, out_dir, only=None):
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "deals.csv")
     done = set()
     if os.path.exists(path):              # resume: skip jobs already written
-        done = _clean_resume(path)
+        done = _clean_resume(path, len(only) if only else None)
     todo = [j for j in jobs if j not in done]
     print("%d jobs, %d already done" % (len(jobs), len(jobs) - len(todo)), file=sys.stderr)
     new = not os.path.exists(path)
@@ -510,7 +531,7 @@ def run(cfg_path, jobs, workers, out_dir):
         w = csv.DictWriter(fh, fieldnames=FIELDS)
         if new:
             w.writeheader()
-        with Pool(workers, initializer=_init, initargs=(cfg_path,)) as pool:
+        with Pool(workers, initializer=_init, initargs=(cfg_path, only)) as pool:
             for i, rows in enumerate(pool.imap_unordered(_job, todo, chunksize=4), 1):
                 w.writerows(rows)
                 if i % 50 == 0 or i == len(todo):
@@ -634,7 +655,8 @@ def main():
     if a.ms:
         rng_m = parse_ms(a.ms)
         jobs = [j for j in jobs if j[1] in rng_m and j[2] in rng_m[j[1]]]
-    run(_abs(a.config), jobs, a.workers, _abs(a.out_dir))
+    only = [t for t in a.targets.split(",") if t] if a.targets and a.plan == "natural" else None
+    run(_abs(a.config), jobs, a.workers, _abs(a.out_dir), only)
 
 
 if __name__ == "__main__":

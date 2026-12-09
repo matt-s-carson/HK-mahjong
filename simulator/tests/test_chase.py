@@ -228,5 +228,18 @@ class IdealStarts(unittest.TestCase):
             self.assertEqual(TARGETS[t][0].shanten(counts_of(make_hand(rng, t, 11)), []), 2)
 
 
+class NaturalSuit(unittest.TestCase):
+    def test_picks_closest_suit(self):
+        c = C("1112345678s 19m 5p 1z")
+        pl, hits = chase.natural_plan("full_flush", c)
+        self.assertEqual(pl.name, "full_flush_2")
+        pl, hits = chase.natural_plan("jade_dragon", C("12345678s 666z 1m 2p"))
+        self.assertEqual(hits, ("jade_dragon",))
+        pl, hits = chase.natural_plan("jade_dragon", C("12345678m 555z 1s 2p"))
+        self.assertEqual(hits, ("ruby_dragon",))
+        pl, _ = chase.natural_plan("thirteen_orphans", c)
+        self.assertIs(pl, TARGETS["thirteen_orphans"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
