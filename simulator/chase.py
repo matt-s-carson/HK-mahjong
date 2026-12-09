@@ -35,13 +35,15 @@ import os
 import random
 import sys
 import time
+from collections import Counter
 from multiprocessing import Pool
 
 import yaml_lite
 from bots.ev_bot import EVBot
 from estimator import Estimator
 from game import Game
-from hand import (INF, MODE_PUNGS, ORPHANS_PLAN, JADE_PLANS, Plan, _ORPHANS)
+from hand import (INF, MODE_PUNGS, ORPHANS_PLAN, JADE_PLANS, MIXED_TERMINALS_PLAN,
+                  Plan, _ORPHANS, _suit_mask)
 from payouts import settle_result
 from safety import threats
 from tiles import build_wall, is_terminal, N_KINDS
@@ -122,7 +124,23 @@ TARGETS = {
                                  family="great_three_dragons"),
                             DRAGONS, "pool", ("great_three_dragons",)),
     "jade_dragon": (JADE, tuple(range(18, 27)) + (32,), "pool", ("jade_dragon",)),
+    # High hands under the limit (added 2026-12-09 for the distance/value curve).
+    # Payout grows with fan below 10: 3 fan 8 base ... 7 fan 48, 8 fan 64.
+    "all_concealed_pungs": (Plan("all_concealed_pungs", 8, mode=MODE_PUNGS, concealed=True,
+                                 family="all_concealed_pungs"),
+                            tuple(range(34)), "groups", ("all_concealed_pungs",)),
+    "full_flush": (Plan("full_flush_%d" % NG_SUIT, 7, _suit_mask(NG_SUIT, False)),
+                   tuple(range(NG_SUIT * 9, NG_SUIT * 9 + 9)), "pool", ("full_flush",)),
+    "mixed_terminals": (MIXED_TERMINALS_PLAN, tuple(sorted(TERMINALS | HONOURS)), "ideal",
+                        ("mixed_terminals",)),
+    "half_flush": (Plan("half_flush_%d" % NG_SUIT, 3, _suit_mask(NG_SUIT, True)),
+                   tuple(range(NG_SUIT * 9, NG_SUIT * 9 + 9)) + tuple(sorted(HONOURS)), "ideal",
+                   ("half_flush", "full_flush")),
 }
+
+LIMIT_TARGETS = ("thirteen_orphans", "nine_gates", "all_honours", "pure_terminals",
+                 "great_four_winds", "great_three_dragons", "jade_dragon")
+SUB_TARGETS = ("all_concealed_pungs", "full_flush", "mixed_terminals", "half_flush")
 
 # m values (tiles from the pool at the deal) run per target in a full study
 M_RANGE = {
@@ -133,6 +151,10 @@ M_RANGE = {
     "great_four_winds": range(5, 13),
     "great_three_dragons": range(3, 10),
     "jade_dragon": range(6, 14),
+    "all_concealed_pungs": range(5, 14),
+    "full_flush": range(7, 14),
+    "mixed_terminals": range(6, 14),
+    "half_flush": range(6, 14),
 }
 
 
@@ -145,10 +167,22 @@ def make_hand(rng, target, m):
     ordinary tiles outside it.
       distinct: m different pool kinds (orphans: m of the 13 different tiles)
       pattern:  m of the 13 nine-gates tiles 1112345678999
-      pool:     m tiles drawn from all copies of the pool kinds"""
+      pool:     m tiles drawn from all copies of the pool kinds
+      groups:   m tiles in pungs of random kinds (last group a pair or single);
+                the rest are singles of other kinds (all concealed pungs)"""
     plan, pool, how, _ = TARGETS[target]
     if how == "distinct":
         got = rng.sample(list(pool), m)
+    elif how == "ideal":
+        got = rng.sample(ideal_hand(rng, target), m)
+    elif how == "groups":
+        kinds = rng.sample(range(N_KINDS), N_KINDS)
+        got, i = [], 0
+        while len(got) < m:
+            got += [kinds[i]] * min(3, m - len(got))
+            i += 1
+        rest = [k for k in kinds[i:] for _ in range(4)]
+        return got + rng.sample(rest, 13 - m)
     elif how == "pattern":
         pat = [pool[i] for i, n in enumerate(NineGatesPlan.PAT) for _ in range(n)]
         got = rng.sample(pat, m)
@@ -157,6 +191,32 @@ def make_hand(rng, target, m):
     ps = set(pool)
     rest = [k for k in range(N_KINDS) if k not in ps for _ in range(4)]
     return got + rng.sample(rest, 13 - m)
+
+
+def ideal_hand(rng, target):
+    """A random ready (13-tile) hand of the target: four sets and a pair
+    from the sets the target allows, minus one random tile."""
+    pool = TARGETS[target][1]
+    sets = [[k] * 3 for k in pool]
+    if target == "half_flush":
+        o = NG_SUIT * 9
+        sets += [[o + i, o + i + 1, o + i + 2] for i in range(7)] * 3   # chows as common as pungs
+    while True:
+        used = Counter()
+        hand = []
+        for st in rng.sample(sets, len(sets))[:12]:
+            if len(hand) == 12:
+                break
+            if all(used[k] + st.count(k) <= 4 for k in set(st)):
+                hand += st
+                used.update(st)
+        if len(hand) < 12:
+            continue
+        pairs = [k for k in pool if used[k] <= 2]
+        k = rng.choice(pairs)
+        hand += [k, k]
+        hand.pop(rng.randrange(14))
+        return hand
 
 
 def seat_positions(seat, hand_size=13):
@@ -426,6 +486,16 @@ def _clean_resume(path):
     return set(keep)
 
 
+def parse_ms(text):
+    """'a=10-12,b=13' -> {'a': range(10, 13), 'b': range(13, 14)}"""
+    out = {}
+    for part in text.split(","):
+        t, r = part.split("=")
+        lo, _, hi = r.partition("-")
+        out[t.strip()] = range(int(lo), int(hi or lo) + 1)
+    return out
+
+
 def run(cfg_path, jobs, workers, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "deals.csv")
@@ -552,6 +622,7 @@ def main():
     ap.add_argument("--config", default=DEFAULT_CFG)
     ap.add_argument("--out-dir", default=os.path.join(ROOT, "results", "chase", "run1"))
     ap.add_argument("--targets", default="", help="comma list to limit targets")
+    ap.add_argument("--ms", default="", help="only these m per target, e.g. nine_gates=10-12,full_flush=13")
     a = ap.parse_args()
     if a.cmd == "report":
         print(report(_abs(a.in_dir or a.out_dir))[0])
@@ -560,6 +631,9 @@ def main():
     if a.targets:
         keep = set(a.targets.split(",")) | {"natural"}
         jobs = [j for j in jobs if j[1] in keep]
+    if a.ms:
+        rng_m = parse_ms(a.ms)
+        jobs = [j for j in jobs if j[1] in rng_m and j[2] in rng_m[j[1]]]
     run(_abs(a.config), jobs, a.workers, _abs(a.out_dir))
 
 

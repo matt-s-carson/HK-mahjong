@@ -62,6 +62,21 @@ class Distances(unittest.TestCase):
         self.assertEqual(dist("great_three_dragons", "555666777z123m4p"), 0)
         self.assertEqual(dist("great_three_dragons", "556677z123m456p9s"), 3)
 
+    def test_sub_limit_hands(self):
+        self.assertEqual(dist("full_flush", "1112345678999p"), 0)
+        self.assertEqual(dist("full_flush", "111234567899p1m"), 1)
+        self.assertEqual(dist("half_flush", "123456789p111z2z"), 0)
+        self.assertEqual(dist("mixed_terminals", "111m999p111z222z3z"), 0)
+        self.assertEqual(dist("all_concealed_pungs", "111m222p333s444z5z"), 0)
+        self.assertEqual(TARGETS["all_concealed_pungs"][0].shanten(
+            C("111m222p333s5z"), [("pung", 27, False)]), chase.INF)
+
+    def test_sub_limit_scores(self):
+        s = score(C("111m222p333s44455z"), [], Ctx(31, self_draw=True, seat=1), CFG)
+        self.assertIn("all_concealed_pungs", s.items)
+        s = score(C("11123456789995p"), [], Ctx(13, self_draw=False, seat=1), CFG)
+        self.assertGreaterEqual(s.fan, 10)
+
     def test_jade(self):
         self.assertEqual(dist("jade_dragon", "666z123456789s9s"), 0)
 
@@ -74,8 +89,17 @@ class Deals(unittest.TestCase):
                 h = make_hand(rng, t, m)
                 self.assertEqual(len(h), 13)
                 pool = set(TARGETS[t][1])
-                self.assertEqual(sum(1 for k in h if k in pool), m, (t, m))
+                if TARGETS[t][2] == "groups":
+                    # m tiles in pungs: the first m // 3 kinds are pungs
+                    top = sorted(Counter(h).values(), reverse=True)
+                    self.assertEqual(top[:m // 3], [3] * (m // 3), (t, m))
+                else:
+                    self.assertEqual(sum(1 for k in h if k in pool), m, (t, m))
                 self.assertTrue(all(v <= 4 for v in Counter(h).values()))
+
+    def test_parse_ms(self):
+        self.assertEqual(chase.parse_ms("nine_gates=10-12,full_flush=13"),
+                         {"nine_gates": range(10, 13), "full_flush": range(13, 14)})
 
     def test_orphans_distance_is_13_minus_m(self):
         rng = random.Random(5)
@@ -189,6 +213,21 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(r["start_dist"], 2)
         self.assertEqual(r["diff"], r["chase_net"] - r["ev_net"])
         self.assertIn(r["chase_out"], ("win_target", "win_limit", "win_other", "dealt_in", "other_won", "wall"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class IdealStarts(unittest.TestCase):
+    def test_ideal_start_is_13_minus_m_steps(self):
+        rng = random.Random(11)
+        for t in ("mixed_terminals", "half_flush"):
+            for _ in range(50):
+                h = chase.ideal_hand(rng, t)
+                self.assertEqual(len(h), 13)
+                self.assertEqual(TARGETS[t][0].shanten(counts_of(h), []), 0, (t, h))
+            self.assertEqual(TARGETS[t][0].shanten(counts_of(make_hand(rng, t, 11)), []), 2)
 
 
 if __name__ == "__main__":
