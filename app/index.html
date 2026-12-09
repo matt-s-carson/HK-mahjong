@@ -254,7 +254,7 @@
       <button class="act undo" id="bUndo" hidden title="Take back your discard (Z)">Undo</button>
       <div class="prompt" id="prompt" aria-live="polite"></div>
       <div class="opts">
-        <label title="For each discard, show the EV bot's win chance, expected payout and target hand"><input type="checkbox" id="coachToggle"> Coach</label>
+        <label id="coachLbl" title="For each discard, show the EV bot's win chance, expected payout and target hand"><input type="checkbox" id="coachToggle"> Coach</label>
         <label><input type="checkbox" id="autoPass"> Auto-pass claims</label>
         <label>Speed <select id="speed">
           <option value="slow">Slow</option><option value="normal">Normal</option>
@@ -275,6 +275,8 @@
 <script src="ui/tiles.js"></script>
 <script src="ui/coach.js"></script>
 <script src="ui/stats.js"></script>
+<script src="net/referee.js"></script>
+<script src="net/client.js"></script>
 <script src="ui/app.js"></script>
 </body>
 </html>

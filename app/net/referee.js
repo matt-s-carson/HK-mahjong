@@ -354,7 +354,7 @@
       scores: m.scores.slice(), handNo: m.handNo, hands: this.handSnaps.length,
       dealer: m.dealer, prevailing: m.prevailing, passes: m.passes,
       done: this.done, summary: this.done ? m.summary() : null,
-      claimMs: this.claimMs, turnMs: this.turnMs,
+      claimMs: this.claimMs, turnMs: this.turnMs, coach: !!this.opts.coach,
       log: this.log.slice(), lastDiscard: this.lastDiscard, lastDraw: this.lastDraw[p],
       prompt: null, waiting: [], table: null
     };
@@ -419,6 +419,7 @@
   Referee.prototype._handOver = function () {
     var rec = this.match.hands[this.match.hands.length - 1], self = this;
     var r = Object.assign({}, rec); delete r.result;
+    r.last = this.match.done;               // the match ends with this hand
     var h = { rec: r, snap: this._pendingSnap };
     this.handSnaps.push(h);
     for (var p = 0; p < 4; p++) if (this.isLive(p)) this.send(p, { t: 'hand', rec: h.rec, snap: h.snap });

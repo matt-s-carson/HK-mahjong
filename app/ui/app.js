@@ -8,6 +8,7 @@
   var H = window.HKMJ, B = window.HKMJ_BOTS, SS = window.HKMJ_SESSION, T = window.HKMJ_TILES, BASE_RULES = window.HKMJ_RULES;
   var RULES = BASE_RULES;      // the current game's rules: the base rules with its house options (set when a game starts)
   var C = window.HKMJ_COACH, STATS = window.HKMJ_STATS;
+  var REF = window.HKMJ_REFEREE, CL = window.HKMJ_CLIENT;     // online multiplayer (2026-12-09)
   var HALF_GUN = (RULES.payout_scheme || 'full_gun') === 'half_gun';
 var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowers and full sets score fan
   var SAVE_KEY = 'hkmj.save.v1', PREF_KEY = 'hkmj.prefs.v1', STATS_KEY = 'hkmj.stats.v1';
@@ -54,7 +55,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   // cursor: keyboard position in the hand
   var st = { ses: null, prompt: null, resolve: null, pick: null, queued: null, token: 0, pending: null, coach: null, cursor: -1 };
 
-  function saveGame() { if (st.ses && !st.ses.replaying) store(SAVE_KEY, st.ses.toSave()); }
+  function saveGame() { if (st.ses && !st.ses.remote && !st.ses.replaying) store(SAVE_KEY, st.ses.toSave()); }
   function clearSave() { store(SAVE_KEY, null); }
 
   // ---------------------------------------------------------------- lifetime stats
@@ -62,6 +63,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   function withStats(fn) { var s = loadStats(); if (fn(s)) store(STATS_KEY, s); }
   function statHand(rec, index) {
     var ses = st.ses;
+    if (ses.remote) return;                  // lifetime stats count single-player games only
     withStats(function (s) { return STATS.handPlayed(s, ses.seed, index, rec, ses.human); });
   }
   function placeOf(scores, p) {
@@ -71,9 +73,14 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   }
 
   function rel(p) { return (p - st.ses.human + 4) % 4; }
-  function who(p) { return REL[rel(p)]; }
+  function who(p) {
+    // online, other people are shown by name
+    if (st.ses.remote && p !== st.ses.human && st.ses.kinds[p] !== 'bot') return st.ses.names[p] || REL[rel(p)];
+    return REL[rel(p)];
+  }
   function botLabel(p) {
     var sp = st.ses.botSpecs[p];
+    if (st.ses.remote && !sp) return st.ses.kinds[p] === 'away' ? 'away · a bot is playing' : '';
     if (!sp) return '';
     var d = B.DIFFICULTY[sp.difficulty];
     return BOT_NAME[sp.type] + ' · ' + (d ? d.level + ' ' + d.name : sp.difficulty);
@@ -87,6 +94,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   function showSetup() {
     st.token++;                 // stops any running game loop
     dropPending();
+    leaveOnline();
     st.resolve = null; st.prompt = null; st.coach = null;
     $('game').hidden = !st.ses;
     var save = load(SAVE_KEY), saveHtml = '';
@@ -275,6 +283,87 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     }
   }
 
+  // ---------------------------------------------------------------- online play (2026-12-09)
+  /*
+   * Online, the referee runs the match (in the host's tab) and this page only
+   * shows what it is sent and sends answers back. RemoteSession looks like
+   * the single-player session, so drawing the table is the same code.
+   * For now (piece 2) the host plays alone with bots through a referee in the
+   * same tab: open the page with ?mp=local. Undo is off online.
+   */
+  function leaveOnline() {
+    if (st.ref) { st.ref.stop(); st.ref = null; }
+    if (st.ses && st.ses.remote) st.ses.onUpdate = null;
+    st.deadline = null;
+  }
+
+  function startLocalOnline() {
+    var seats = [{ kind: 'human', name: 'You' }];
+    for (var r = 1; r <= 3; r++) seats.push({ kind: 'bot', type: prefs.bots[r - 1].type, difficulty: prefs.bots[r - 1].difficulty });
+    var seed = 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36), deliver = null;
+    var ref = new REF.Referee({ rules: BASE_RULES, house: prefs.house, mode: prefs.mode, seed: seed, seats: seats,
+      claimMs: 10000, turnMs: 0, botDelayMs: SPEEDS[prefs.speed] || 0, coach: true,
+      send: function (p, msg) { if (p === 0 && deliver) deliver(msg); } });
+    var ses = new CL.RemoteSession({ rules: BASE_RULES, onUpdate: onRemote });
+    deliver = CL.loopback(ref, 0, ses);
+    hideCard();
+    st.ses = ses; st.ref = ref; st.prompt = null; st.resolve = null; st.handCard = false; st.finalShown = false; st.answered = null;
+    $('table').innerHTML = '';
+    $('game').hidden = false;
+    ref.connect(0);
+    ref.run().catch(function (e) { console.error(e); });
+  }
+
+  function onRemote(ses, msg) {
+    if (st.ses !== ses) return;
+    RULES = ses.rules;
+    if (msg.t === 'error') {
+      if (msg.fatal) {
+        showCard('<h2>Something went wrong</h2><p class="err">' + esc(msg.msg) + '</p><div class="btns"><button class="primary" id="errBtn">Back to the start screen</button></div>');
+        $('errBtn').onclick = function () { st.ses = null; showSetup(); };
+      } else console.warn('referee: ' + msg.msg);
+      return;
+    }
+    if (!ses.game()) return;
+    var req = ses.request();
+    if (req && !(st.prompt && st.prompt.id === req.id) && !(st.answered === req.id)) {
+      // a new question for us
+      st.deadline = req.msLeft !== undefined ? Date.now() + req.msLeft : null;
+      if (req.type === 'call' && !req.win && prefs.autoPass) { st.answered = req.id; ses.answer(req, null); }
+      else {
+        st.prompt = req; st.pick = null; st.coach = null; st.cursor = -1;
+        st.resolve = function (v) { st.answered = req.id; st.deadline = null; ses.answer(req, v); };
+        render();
+        if (prefs.coach && ses.coachAllowed) runCoach();
+        nextRemoteHand();
+        return;
+      }
+    } else if (!req && st.prompt) {
+      // the question closed without us (out of time, or the claim window shut)
+      st.prompt = null; st.resolve = null; st.pick = null; st.coach = null; st.deadline = null;
+    }
+    render();
+    nextRemoteHand();
+  }
+
+  /** End-of-hand screens, one at a time; then the final scores. */
+  function nextRemoteHand() {
+    var ses = st.ses;
+    if (st.handCard || !ses || !ses.remote) return;
+    var rec = ses.unackedHand();
+    if (rec) {
+      st.handCard = true;
+      handEnd(rec).then(function () {
+        st.handCard = false;
+        if (st.ses !== ses) return;
+        ses.ack();
+        nextRemoteHand();
+      });
+      return;
+    }
+    if (ses.isDone() && !st.finalShown) { st.finalShown = true; showFinal(); }
+  }
+
   /** Answers the page gives for you without asking. */
   function autoAnswer(req) {
     if (st.queued !== null) {
@@ -317,6 +406,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
    */
   function discardChoice(k, pre) {
     if (!st.resolve || st.pending) return;
+    if (st.ses.remote) { answer(pre !== undefined ? { discard: k } : k); return; }
     st.pending = { k: k, pre: pre, req: st.prompt, timer: null };
     st.prompt = null; st.pick = null;
     renderTable();
@@ -350,6 +440,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   function runCoach() {
     var req = st.prompt, ses = st.ses, token = st.token;
     if (!req || !ses) return;
+    if (ses.remote && !ses.coachAllowed) return;
     var mine = req.type === 'discard' || req.type === 'kong' || (req.type === 'win' && req.selfDraw);
     if (req.type === 'call' || (req.type === 'win' && !req.selfDraw)) {
       var advice;
@@ -366,7 +457,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     $('coach').innerHTML = '<div class="coach-head">Coach</div><div class="coach-note">Thinking…</div>';
     $('coach').hidden = false;
     setTimeout(function () {                  // let the page paint first
-      if (st.prompt !== req || token !== st.token || !prefs.coach) return;
+      if (st.prompt !== req || token !== st.token || !prefs.coach || st.ses !== ses) return;
       var rows = C.analyse(ses.game(), req.seat, RULES), extra = null;
       if (req.type === 'kong') {
         var k = C.adviseKong(ses.game(), req.seat, req.options, RULES);
@@ -501,6 +592,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     var ses = st.ses, m = ses.match, g = ses.game();
     if (!g) return;
     var req = ses.request(), active = req ? req.player : -1;
+    if (ses.remote && !req) active = ses.waiting().length === 1 ? ses.waiting()[0] : -1;
     // top bar
     $('roundInfo').textContent = MODE_NAME[ses.mode] + ' · ' + T.WIND_NAMES[g.prevailing - 27] + ' round · hand ' + (m.handNo + 1) +
       (SS.isBaseHouse(ses.house, BASE_RULES) ? '' : ' · ' + houseSummary(ses.house));
@@ -561,7 +653,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
           '<span class="dng" title="Danger: estimated chance this discard hands an opponent a win">' + pctD(r.danger) + '</span></span>' : '') + '</span>';
     }
     var hand = tiles.map(function (k) { return cell(k); }).join('');
-    $('me').className = 'me' + (ses.request() && ses.request().player === ses.human ? ' active' : '') + (co ? ' coached' : '');
+    $('me').className = 'me' + (st.prompt || (ses.request() && ses.request().player === ses.human) ? ' active' : '') + (co ? ' coached' : '');
     $('mePanel').innerHTML = infoHtml(ses.human, me) + extrasHtml(me, ses.game()) +
       '<div class="melds">' + me.melds.map(function (mm) { return meldHtml(mm); }).join('') + flowersHtml(me.flowers, me.seat) + '</div>' +
       '<div class="handrow"><div class="hand' + (can ? ' can' : '') + '" id="hand">' + hand + '</div>' +
@@ -594,13 +686,15 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     var req = st.prompt, ses = st.ses;
     var opts = req && req.type === 'call' ? req.options : [];
     var chows = opts.filter(function (o) { return Array.isArray(o) && o[0] === 'chow'; });
-    $('bWin').disabled = !(req && req.type === 'win');
+    $('bWin').disabled = !(req && (req.type === 'win' || (req.type === 'call' && req.win)));
     $('bPung').disabled = opts.indexOf('pung') < 0;
     $('bChow').disabled = !chows.length;
     $('bKong').disabled = !(opts.indexOf('kong') >= 0 || (req && req.type === 'kong'));
     $('bPass').disabled = !(req && req.type !== 'discard');
     $('bPass').textContent = req && req.type === 'win' && req.selfDraw ? 'Play on' : 'Pass';
     $('bUndo').hidden = !st.pending;
+    var online = !!(ses && ses.remote);
+    $('coachLbl').hidden = online && !ses.coachAllowed;
     $('autoPass').checked = !!prefs.autoPass;
     $('coachToggle').checked = !!prefs.coach;
     $('speed').value = prefs.speed;
@@ -611,13 +705,16 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       p = 'You discard <b>' + tileName(st.pending.k) + '</b>' +
         (pr.type === 'win' ? ' and pass up the self-drawn win' : pr.type === 'kong' ? ' without declaring the kong' : '') +
         '. <span class="muted">Undo (Z) before the next player acts.</span>';
+    } else if (!req && online) {
+      var wt = ses.waiting();
+      p = wt.length ? '<span style="color:var(--muted)">Waiting for ' + wt.map(function (q) { return who(q); }).join(', ') + '…</span>' : '';
     } else if (!req) {
       var r = ses.request();
       p = r ? '<span style="color:var(--muted)">' + who(r.player) + ' to play…</span>' : '';
     } else if (req.type === 'discard') {
       p = ses.lastDraw !== null ? 'You drew <b>' + tileName(ses.lastDraw) + '</b>. Tap a tile to discard.' : 'Your turn: tap a tile to discard.';
     } else if (req.type === 'call') {
-      p = who(playerAtSeat(req.from)) + ' discarded <b>' + tileName(req.tile) + '</b>. Claim it?';
+      p = who(playerAtSeat(req.from)) + ' discarded <b>' + tileName(req.tile) + '</b>. ' + (req.win ? 'You can <b>win for ' + req.win + ' fan</b>, or claim it.' : 'Claim it?');
     } else if (req.type === 'win') {
       var fan = req.score ? req.score.fan : '?';
       if (req.selfDraw) p = 'You drew <b>' + tileName(req.tile) + '</b>: you can win by self-draw for <b>' + fan + ' fan</b>. Win, or tap a tile to discard and play on.';
@@ -626,7 +723,9 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     } else if (req.type === 'kong') {
       p = 'You can declare a kong (' + req.options.map(optLabel).join(', ') + '). Press Kong, or tap a tile to discard.';
     }
+    if (st.deadline && req) p += ' <span class="cd" id="cd"></span>';
     $('prompt').innerHTML = p;
+    tick();
     // sub-choices for several chows or kongs
     var ch = '';
     if (st.pick === 'chow') {
@@ -648,6 +747,14 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   }
 
   function playerAtSeat(seat) { return st.ses.game().players[seat].player; }
+
+  /** Seconds left on an online question. */
+  function tick() {
+    var el = $('cd');
+    if (!el || !st.deadline) return;
+    var s = Math.max(0, Math.ceil((st.deadline - Date.now()) / 1000));
+    el.textContent = s + ' s';
+  }
 
   // ---------------------------------------------------------------- input
   function discardTile(k) {
@@ -689,7 +796,8 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       if (st.pending) commitPending();
       showStats(function () { hideCard(); });
     };
-    $('bWin').onclick = function () { if (st.prompt && st.prompt.type === 'win') answer(true); };
+    $('bWin').onclick = function () { if (st.prompt && (st.prompt.type === 'win' || st.prompt.win)) answer(true); };
+    setInterval(tick, 250);
     $('bPung').onclick = function () { answer('pung'); };
     $('bKong').onclick = function () {
       var req = st.prompt;
@@ -724,7 +832,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       // a claim prompt already open is passed at once
       if (prefs.autoPass && st.prompt && st.prompt.type === 'call') answer(null);
     };
-    $('speed').onchange = function () { prefs.speed = this.value; savePrefs(); };
+    $('speed').onchange = function () { prefs.speed = this.value; savePrefs(); if (st.ref) st.ref.botDelayMs = SPEEDS[prefs.speed] || 0; };
     $('newGameBtn').onclick = function () { showSetup(); };
     document.addEventListener('keydown', function (ev) {
       if (ev.target.tagName === 'SELECT' || ev.target.tagName === 'INPUT' || !$('overlay').hidden) return;
@@ -839,7 +947,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       else if (h.loser !== null) dealIns[h.loser]++;
     });
     var place = order.indexOf(ses.human) + 1;
-    withStats(function (s) { return STATS.gameFinished(s, ses.seed, ses.mode, m.scores[ses.human], placeOf(m.scores, ses.human)); });
+    if (!ses.remote) withStats(function (s) { return STATS.gameFinished(s, ses.seed, ses.mode, m.scores[ses.human], placeOf(m.scores, ses.human)); });
     var life = STATS.summary(loadStats());
     showCard('<h2>' + (place === 1 ? 'You finish first!' : 'You finish ' + ['first', 'second', 'third', 'fourth'][place - 1]) + '</h2>' +
       '<p>' + MODE_NAME[ses.mode] + ' · ' + m.hands.length + ' hand' + (m.hands.length === 1 ? '' : 's') + ' · ' + walls + ' wall game' + (walls === 1 ? '' : 's') +
@@ -854,7 +962,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       (life.pointsPerGame !== null ? ', ' + signed(Math.round(life.pointsPerGame)) + ' points per game' : '') + '.</p>' +
       '<div class="btns"><button class="secondary" id="statsBtn3">Your stats</button><button class="secondary" id="setupBtn">Change settings</button><button class="primary" id="againBtn">Play again</button></div>');
     $('statsBtn3').onclick = function () { showStats(showFinal); };
-    $('againBtn').onclick = function () { startNew(); };
+    $('againBtn').onclick = function () { if (ses.remote) { st.ses = null; showSetup(); } else startNew(); };
     $('setupBtn').onclick = function () { st.ses = null; showSetup(); };
   }
 
@@ -910,5 +1018,6 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
 
   // ---------------------------------------------------------------- start
   wire();
-  showSetup();
+  if (/[?&]mp=local\b/.test(location.search)) startLocalOnline();
+  else showSetup();
 })();
