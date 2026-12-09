@@ -215,8 +215,6 @@ class EndToEnd(unittest.TestCase):
         self.assertIn(r["chase_out"], ("win_target", "win_limit", "win_other", "dealt_in", "other_won", "wall"))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class IdealStarts(unittest.TestCase):
