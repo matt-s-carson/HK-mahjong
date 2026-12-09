@@ -928,34 +928,23 @@
     return d;
   };
 
-  Game.prototype._claims = function* (seat, d, last) {
+  /**
+   * What each other seat may do with seat's discard d, in the engine's asking
+   * order: [{seat, win: Score|null, calls: ['pung'(,'kong')]|null, chows: [['chow', low], ...]|null}].
+   * win is set only when the hand is a legal win. Used by _claims and by the
+   * multiplayer referee (2026-12-09), which asks every player at once.
+   */
+  Game.prototype.claimOptions = function (seat, d, last) {
     var earthly = seat === this.dealer && this.dealerDiscards === 1 && !this.anyCall;
-    var others = this._others(seat), i, q, ch;
-    for (i = 0; i < 3; i++) {
-      q = this.players[others[i]];
+    var cands = this.chowLeftOnly ? [(seat + 1) % 4] : this._others(seat), self = this;
+    return this._others(seat).map(function (qs) {
+      var q = self.players[qs], o = { seat: qs, win: null, calls: null, chows: null };
       if (q.waits.has(d)) {
-        var ctx = this._ctx(q, d, false, 0, false, last, earthly);
-        var s = this._scoreWith(q, d, ctx);
-        if (isLegalWin(s, this.rules) && (yield ask({ seat: q.seat, type: 'win', tile: d, score: s, selfDraw: false, from: seat })))
-          return [this._win(q.seat, seat, s, false, d), null];
+        var s = self._scoreWith(q, d, self._ctx(q, d, false, 0, false, last, earthly));
+        if (isLegalWin(s, self.rules)) o.win = s;
       }
-    }
-    for (i = 0; i < 3; i++) {
-      q = this.players[others[i]];
-      if (q.counts[d] >= 2) {
-        var opts = q.counts[d] >= 3 ? ['pung', 'kong'] : ['pung'];
-        ch = yield ask({ seat: q.seat, type: 'call', tile: d, from: seat, options: opts });
-        if (ch) {
-          var c1 = findOpt(opts, ch);
-          if (c1 === undefined) throw IllegalAction('call ' + JSON.stringify(ch) + ' not in ' + JSON.stringify(opts));
-          return [null, [q.seat, c1, d]];
-        }
-      }
-    }
-    var cands = this.chowLeftOnly ? [(seat + 1) % 4] : others;
-    if (d < 27) {
-      for (i = 0; i < cands.length; i++) {
-        q = this.players[cands[i]];
+      if (q.counts[d] >= 2) o.calls = q.counts[d] >= 3 ? ['pung', 'kong'] : ['pung'];
+      if (d < 27 && cands.indexOf(qs) >= 0) {
         var c = q.counts, r = d % 9, copts = [];
         [d - 2, d - 1, d].forEach(function (low) {
           var lr = r - (d - low);
@@ -965,13 +954,40 @@
             if (ok) copts.push(['chow', low]);
           }
         });
-        if (copts.length) {
-          ch = yield ask({ seat: q.seat, type: 'call', tile: d, from: seat, options: copts });
-          if (ch) {
-            var c2 = findOpt(copts, ch);
-            if (!c2) throw IllegalAction('chow ' + JSON.stringify(ch) + ' not in ' + JSON.stringify(copts));
-            return [null, [q.seat, c2, d]];
-          }
+        if (copts.length) o.chows = copts;
+      }
+      return o;
+    });
+  };
+
+  Game.prototype._claims = function* (seat, d, last) {
+    var opts = this.claimOptions(seat, d, last), i, o, ch;
+    for (i = 0; i < 3; i++) {
+      o = opts[i];
+      if (o.win && (yield ask({ seat: o.seat, type: 'win', tile: d, score: o.win, selfDraw: false, from: seat })))
+        return [this._win(o.seat, seat, o.win, false, d), null];
+    }
+    for (i = 0; i < 3; i++) {
+      o = opts[i];
+      if (o.calls) {
+        ch = yield ask({ seat: o.seat, type: 'call', tile: d, from: seat, options: o.calls });
+        if (ch) {
+          var c1 = findOpt(o.calls, ch);
+          if (c1 === undefined) throw IllegalAction('call ' + JSON.stringify(ch) + ' not in ' + JSON.stringify(o.calls));
+          return [null, [o.seat, c1, d]];
+        }
+      }
+    }
+    // chows in the candidates' order (the player after the discarder first)
+    var cands = this.chowLeftOnly ? [(seat + 1) % 4] : this._others(seat);
+    for (i = 0; i < cands.length; i++) {
+      o = opts.filter(function (x) { return x.seat === cands[i]; })[0];
+      if (o.chows) {
+        ch = yield ask({ seat: o.seat, type: 'call', tile: d, from: seat, options: o.chows });
+        if (ch) {
+          var c2 = findOpt(o.chows, ch);
+          if (!c2) throw IllegalAction('chow ' + JSON.stringify(ch) + ' not in ' + JSON.stringify(o.chows));
+          return [null, [o.seat, c2, d]];
         }
       }
     }
