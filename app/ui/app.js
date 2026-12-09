@@ -50,6 +50,9 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   // Every house rule starts ticked each time the page loads (user's request 2026-12-09); the
   // minimum fan keeps the last choice. Unticking still works for that visit and its saves.
   prefs.house = Object.assign({}, SS.normHouse(prefs.house, BASE_RULES), { kong_fan: true, voided_suit: true, seven_pairs: true, jade_dragons: true });
+  // the host's table settings for online games (2026-12-09): claim window 10 s, no turn timer, coach off
+  prefs.online = Object.assign({ claimMs: 10000, turnMs: 0, coach: false }, prefs.online || {});
+  var CLAIM_CHOICES = [5, 8, 10, 15, 20, 30], TURN_CHOICES = [0, 15, 20, 30, 45, 60, 90];
   function savePrefs() { store(PREF_KEY, prefs); }
 
   // ---------------------------------------------------------------- state
@@ -344,7 +347,10 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   function seatRows(lb, me, host) {
     return lb.seats.map(function (s, p) {
       var where = p === me ? 'You' : (lb.seats[0] && p === 0 ? 'Host' : ['', 'Host’s right', 'Across from the host', 'Host’s left'][p]);
-      var who = s.kind === 'bot' ? '<span class="muted">Open: a bot plays (' + esc(BOT_NAME[s.type] || s.type) + ' · ' + esc(B.DIFFICULTY[s.difficulty] ? B.DIFFICULTY[s.difficulty].level + ' ' + B.DIFFICULTY[s.difficulty].name : s.difficulty) + ')</span>'
+      var who = s.kind === 'bot' && host && !lb.started ? '<span class="muted">Open: a bot plays</span> ' +
+          '<select class="lbt" data-p="' + p + '">' + BOT_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (s.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>' +
+          '<select class="lbd" data-p="' + p + '">' + B.DIFFICULTY.map(function (d) { return '<option value="' + d.level + '"' + (s.difficulty === d.level ? ' selected' : '') + '>' + d.level + ' ' + d.name + '</option>'; }).join('') + '</select>'
+        : s.kind === 'bot' ? '<span class="muted">Open: a bot plays (' + esc(BOT_NAME[s.type] || s.type) + ' · ' + esc(B.DIFFICULTY[s.difficulty] ? B.DIFFICULTY[s.difficulty].level + ' ' + B.DIFFICULTY[s.difficulty].name : s.difficulty) + ')</span>'
         : '<b>' + esc(s.name) + '</b>' + (s.connected === false ? ' <span class="muted">(away)</span>' : '');
       var btn = host && p > 0 && s.kind === 'guest' && !lb.started ? ' <button class="secondary small" data-kick="' + p + '">Remove</button>' : '';
       return '<tr><td>' + where + '</td><td>' + who + btn + '</td></tr>';
@@ -362,7 +368,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     showCard('<h2>Opening a table…</h2><p>Connecting to the free PeerJS broker that introduces the browsers.</p>');
     var ses = null;
     var room = new ROOM.HostRoom({ net: PN.net, name: prefs.name || 'Host', rules: BASE_RULES,
-      settings: { mode: prefs.mode, house: prefs.house, claimMs: 10000, turnMs: 0, coach: false,
+      settings: { mode: prefs.mode, house: prefs.house, claimMs: prefs.online.claimMs, turnMs: prefs.online.turnMs, coach: !!prefs.online.coach,
         botDelayMs: SPEEDS[prefs.speed] || 0, bots: prefs.bots.map(function (b) { return { type: b.type, difficulty: b.difficulty }; }) },
       onLocal: function (m) { var c = JSON.parse(JSON.stringify(m)); setTimeout(function () { if (ses) ses.receive(c); }, 0); },
       onChange: function () { if (!room.started && st.room === room) showLobby(); } });
@@ -375,8 +381,31 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
         '<p>Send your friends this link (or the code). They type a name and take a seat; seats nobody takes are played by bots.</p>' +
         '<div class="savebox"><input type="text" id="roomLink" readonly value="' + esc(link) + '" style="flex:1;min-width:240px"><button class="secondary" id="copyLink">Copy link</button></div>' +
         '<table><tbody>' + seatRows(lb, 0, true) + '</tbody></table>' +
-        '<p class="help">' + settingsLine(lb) + '</p>' +
+        '<div class="setup-grid"><div class="field"><h3>Game</h3><div class="modes">' + MODES.map(function (m) {
+          return '<label><input type="radio" name="lmode" value="' + m[0] + '"' + (lb.settings.mode === m[0] ? ' checked' : '') + '> <span><b>' + m[1] + '</b><br><small>' + m[2] + '</small></span></label>';
+        }).join('') + '</div>' +
+        '<h3>Timing and help</h3>' +
+        '<label class="hrow">Claim window <select id="lClaim">' + CLAIM_CHOICES.map(function (n) { return '<option value="' + n * 1000 + '"' + (lb.settings.claimMs === n * 1000 ? ' selected' : '') + '>' + n + ' s</option>'; }).join('') + '</select></label>' +
+        '<label class="hrow">Turn timer <select id="lTurn">' + TURN_CHOICES.map(function (n) { return '<option value="' + n * 1000 + '"' + (lb.settings.turnMs === n * 1000 ? ' selected' : '') + '>' + (n ? n + ' s' : 'Off') + '</option>'; }).join('') + '</select></label>' +
+        '<label class="hrow"><input type="checkbox" id="lCoach"' + (lb.settings.coach ? ' checked' : '') + '> Coach for everyone (each player sees it for their own hand only)</label>' +
+        '<p class="help">The claim window is how long everyone gets to claim a discard; it ends early once all who can claim have answered. With a turn timer, a player who runs out of time has a bot make that move for them. Undo is off online.</p></div>' +
+        houseHtml() + '</div>' +
         '<div class="btns"><button class="secondary" id="closeRoom">Close the table</button><button class="primary" id="startRoom">Start</button></div>');
+      // any change goes to the room, which shows it to the friends waiting
+      function push() {
+        readHouse();
+        var m = document.querySelector('input[name=lmode]:checked');
+        if (m) prefs.mode = m.value;
+        prefs.online = { claimMs: +$('lClaim').value, turnMs: +$('lTurn').value, coach: $('lCoach').checked };
+        var bots = room.settings.bots.map(function (b) { return { type: b.type, difficulty: b.difficulty }; });
+        Array.prototype.forEach.call(document.querySelectorAll('.lbt'), function (el) { bots[+el.dataset.p - 1].type = el.value; });
+        Array.prototype.forEach.call(document.querySelectorAll('.lbd'), function (el) { bots[+el.dataset.p - 1].difficulty = +el.value; });
+        bots.forEach(function (b, i) { prefs.bots[i] = { type: b.type, difficulty: b.difficulty }; });
+        savePrefs();
+        room.setSettings({ mode: prefs.mode, house: prefs.house, claimMs: prefs.online.claimMs, turnMs: prefs.online.turnMs, coach: prefs.online.coach,
+          botDelayMs: SPEEDS[prefs.speed] || 0, bots: bots });
+      }
+      Array.prototype.forEach.call(document.querySelectorAll('#card select, #card input[type=radio], #card input[type=checkbox]'), function (el) { el.onchange = push; });
       $('copyLink').onclick = function () {
         var el = $('roomLink'); el.select();
         try { navigator.clipboard.writeText(el.value); } catch (e) { document.execCommand('copy'); }
@@ -397,7 +426,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   /** Friend: connect to a table by code, wait in the lobby, then play. */
   function joinOnline(code) {
     st.token++;
-    var saved = load(MP_KEY), token = saved && saved.code === code ? saved.token : null;
+    var saved = load(MP_KEY), token = saved && saved.code === code ? saved.token : ROOM.newToken();
     var name = prefs.name || (saved && saved.name) || '';
     if (!name) {
       showCard('<h2>Join table ' + esc(code) + '</h2><p>What should the others call you?</p>' +
@@ -412,6 +441,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       return;
     }
     showCard('<h2>Joining ' + esc(code) + '…</h2><p>Connecting to the host’s browser.</p>');
+    store(MP_KEY, { code: code, token: token, name: name, player: null });
     var ses = null, room = null, gotGame = false;
     room = new ROOM.GuestRoom({ net: PN.net, code: code, name: name, token: token,
       onWelcome: function (p, tok) { store(MP_KEY, { code: code, token: tok, name: name, player: p }); },

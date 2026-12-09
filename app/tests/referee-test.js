@@ -165,6 +165,24 @@ async function main() {
     check(clients.every((c) => c.leaks.length === 0), `${seed}: no hidden tiles sent`);
   }
 
+  // 7. turn timer: a player who never moves has the stand-in bot move for them
+  {
+    const { ref, clients } = setup(['h', 'h', 'b', 'b'], 'mp-timer', 'quick', { turnMs: 15, coach: true });
+    const c = clients[1];
+    let mine = 0, timed = 0;
+    const real = c.receive;
+    c.receive = (msg) => {
+      // player 1 answers claims but never their own turn
+      if (msg.t === 'state' && msg.view.prompt && msg.view.prompt.kind !== 'claim') { if (msg.view.prompt.id !== c.lastPrompt) { c.lastPrompt = msg.view.prompt.id; mine++; } return; }
+      if (msg.t === 'state') { if (msg.view.coach !== true) c.errors.push('coach flag missing'); msg.events.forEach((e) => { if (e.type === 'discard' && e.player === 1) timed++; }); }
+      real(msg);
+    };
+    ref.connect(0); ref.connect(1);
+    const sum = await ref.run();
+    check(sum.finished && mine > 0 && timed >= mine - 1, `turn timer: ${mine} turns left to run out, ${timed} discards made by the stand-in, hand finished`);
+    check(c.errors.length === 0 && ref.view(0).turnMs === 15, 'coach and turn timer settings reach the players: ' + c.errors.slice(0, 2));
+  }
+
   // 6. house rules reach the referee's match
   {
     const { ref } = setup(['h', 'b', 'b', 'b'], 'mp-house', 'quick', { house: { min_fan: 1, kong_fan: true } });

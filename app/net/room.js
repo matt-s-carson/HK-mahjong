@@ -121,7 +121,8 @@
       if (this.started) { conn.send({ t: 'full', msg: 'This game has already started.' }); return null; }
       for (i = 1; i < 4 && p < 0; i++) if (!this.seats[i]) p = i;
       if (p < 0) { conn.send({ t: 'full', msg: 'All three seats are taken.' }); return null; }
-      this.tokens[p] = newToken(this.opts.rand);
+      // the page picks its own token (so two connections from the same page share one seat)
+      this.tokens[p] = typeof msg.token === 'string' && /^[a-z0-9]{8,64}$/.test(msg.token) ? msg.token : newToken(this.opts.rand);
       this.seats[p] = { kind: 'guest', name: cleanName(msg.name, 'Player ' + (p + 1)), connected: true };
     } else {
       // the same person again: the old connection, if any, is dropped
@@ -249,5 +250,5 @@
   GuestRoom.prototype.send = function (msg) { if (this.conn) this.conn.send(msg); };
   GuestRoom.prototype.close = function () { this.closed = true; if (this.conn) this.conn.close(); };
 
-  return { HostRoom: HostRoom, GuestRoom: GuestRoom, newCode: newCode, normCode: normCode, peerId: peerId, cleanName: cleanName };
+  return { newToken: newToken, HostRoom: HostRoom, GuestRoom: GuestRoom, newCode: newCode, normCode: normCode, peerId: peerId, cleanName: cleanName };
 });

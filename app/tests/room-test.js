@@ -159,6 +159,12 @@ async function main() {
     }
     await wait(150);
     check(gs[3].refused && !gs[0].refused, 'a 4th friend is turned away from a full table');
+    // the host changes settings: the friends waiting see them
+    const ns = Object.assign({}, settings, { claimMs: 20000, turnMs: 30000, coach: true, mode: 'full', bots: [SPEC, { type: 'gambler', difficulty: 3 }, SPEC] });
+    room.setSettings(ns);
+    await wait(150);
+    const lb = gs[0].room.lobby;
+    check(lb && lb.settings.claimMs === 20000 && lb.settings.turnMs === 30000 && lb.settings.coach === true && lb.settings.mode === 'full', 'friends see the new settings from the host');
     room.kick(2);
     await wait(800);
     check(gs[1].kicked && room.seats[2] === null && room.lobby().seats[2].kind === 'bot', 'kicking frees the seat for a bot');
