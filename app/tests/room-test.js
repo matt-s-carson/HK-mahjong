@@ -1,0 +1,171 @@
+// Multiplayer room checks (2026-12-09): node app/tests/room-test.js
+//   A host room and guests talk over an in-memory network shaped like the
+//   PeerJS one (messages copied, delivered later). Guests join, see the lobby,
+//   the host starts, everyone plays to the end (each seat played by a bot
+//   that sees only that player's view). A guest who drops comes back with
+//   their token and gets their seat back; a 5th page and a page joining after
+//   the start are turned away.
+'use strict';
+const path = require('path');
+const H = require(path.join(__dirname, '..', 'engine', 'hkmj-engine.js'));
+require(path.join(__dirname, '..', 'engine', 'hkmj-bots.js'));
+const RULES = require(path.join(__dirname, '..', 'fixtures', 'rules.js'));
+const R = require(path.join(__dirname, '..', 'net', 'room.js'));
+const { RemoteSession } = require(path.join(__dirname, '..', 'net', 'client.js'));
+
+let pass = 0, fail = 0;
+function check(ok, msg) { if (ok) pass++; else { fail++; console.log('  FAIL ' + msg); } }
+const SPEC = { type: 'ev', difficulty: 0 };
+const later = (fn) => setTimeout(fn, 0);
+const copy = (m) => JSON.parse(JSON.stringify(m));
+
+/** In-memory stand-in for peer-net.js. */
+function fakeNet() {
+  const hosts = {};
+  function pair() {
+    const a = { h: null, c: null, closed: false, q: [] }, b = { h: null, c: null, closed: false, q: [] };
+    function end(me, other) {
+      return {
+        send: (m) => { if (me.closed) return; const c = copy(m); later(() => { if (!other.closed) { if (other.h) other.h(c); else other.q.push(c); } }); },
+        close: () => { if (me.closed) return; me.closed = true; other.closed = true; later(() => { if (me.c) me.c(); if (other.c) other.c(); }); },
+        onMessage: (fn) => { me.h = fn; while (me.q.length) fn(me.q.shift()); },
+        onClose: (fn) => { me.c = fn; }
+      };
+    }
+    return [end(a, b), end(b, a)];
+  }
+  return {
+    host: async (id, h) => {
+      if (hosts[id]) throw Object.assign(new Error('taken'), { type: 'unavailable-id' });
+      hosts[id] = h;
+      return { close: () => { delete hosts[id]; } };
+    },
+    join: async (id) => {
+      if (!hosts[id]) throw Object.assign(new Error('no table'), { type: 'peer-unavailable' });
+      const [g, hs] = pair();
+      later(() => hosts[id].onConnect(hs));
+      return g;
+    }
+  };
+}
+
+function botAnswer(bot, ses, req) {
+  const g = ses.game();
+  if (req.type === 'discard') return bot.decideDiscard(g, req.seat);
+  if (req.type === 'kong') return bot.decideKong(g, req.seat, req.options);
+  if (req.type === 'win' || req.win) return true;
+  const calls = req.options.filter((o) => typeof o === 'string'), chows = req.options.filter((o) => Array.isArray(o));
+  if (calls.length) { const a = bot.decideCall(g, req.seat, req.tile, calls); if (a) return a; }
+  if (chows.length) { const a = bot.decideCall(g, req.seat, req.tile, chows); if (a) return a; }
+  return null;
+}
+
+/** A player page: a RemoteSession played by a bot. */
+function page(seed, sendFn) {
+  let bot = null, lastId = 0;
+  const ses = new RemoteSession({ rules: RULES, send: (m) => sendFn(m), onUpdate: (s, msg) => {
+    if (msg.t !== 'state') return;
+    while (s.unackedHand()) s.ack();
+    const req = s.request();
+    if (bot === null && s.human !== null) bot = H.createBot(SPEC, new H.Rng(seed + ':bot:' + s.human), RULES);
+    if (req && req.id !== lastId) { lastId = req.id; s.answer(req, botAnswer(bot, s, req)); }
+  } });
+  return ses;
+}
+
+const settings = { mode: 'wind_round', house: null, claimMs: 60000, turnMs: 0, coach: false, botDelayMs: 0,
+  bots: [SPEC, SPEC, SPEC] };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function main() {
+  check(R.normCode(' jade 42') === 'JADE-42' && R.normCode('jade-42') === 'JADE-42' && R.normCode('hello') === null, 'room codes are tidied');
+  check(R.cleanName('<b>Bob</b>\n', 'x') === 'bBob/b' && R.cleanName('   ', 'Player 2') === 'Player 2', 'names are cleaned');
+
+  for (const seed of ['room-1', 'room-2']) {
+    const net = fakeNet();
+    let hostSes = null;
+    const room = new R.HostRoom({ net, name: 'Hostie', settings, rules: RULES, onLocal: (m) => later(() => hostSes.receive(copy(m))) });
+    hostSes = page(seed, (m) => later(() => room.local(copy(m))));
+    const code = await room.open();
+    check(/^[A-Z]{4}-\d{2}$/.test(code), `room opened with code ${code}`);
+
+    // two friends join; the third seat stays a bot
+    const guests = [], lobbies = [0, 0];
+    for (let i = 0; i < 2; i++) {
+      const gi = { token: null, player: null, ses: null, room: null };
+      gi.ses = page(seed, (m) => gi.room.send(m));
+      gi.room = new R.GuestRoom({ net, code, name: 'Friend ' + i,
+        onWelcome: (p, t) => { gi.player = p; gi.token = t; },
+        onLobby: () => { lobbies[i]++; }, onGame: (m) => gi.ses.receive(m) });
+      await gi.room.connect();
+      guests.push(gi);
+    }
+    await wait(150);
+    check(guests[0].player === 1 && guests[1].player === 2 && guests.every((g) => g.token), `friends seated as players 1 and 2 with tokens (${guests.map((g) => g.player)})`);
+    check(lobbies.every((n) => n >= 1) && guests[0].room.lobby.seats[2].name === 'Friend 1' && guests[0].room.lobby.seats[3].kind === 'bot', 'friends see the lobby with names and the bot seat');
+
+    // a page with a bad code
+    let err = null;
+    try { await new R.GuestRoom({ net, code: 'NOPE-11', name: 'x' }).connect(); } catch (e) { err = e; }
+    check(err && err.type === 'peer-unavailable', 'a wrong code finds no table');
+
+    room.start(seed);
+    await wait(30);
+    // joining after the start is refused
+    let refused = null;
+    const late = new R.GuestRoom({ net, code, name: 'Late', onRefused: (m) => { refused = m; } });
+    await late.connect();
+    await wait(150);
+    check(refused && refused.t === 'full', 'a new page after the start is turned away');
+
+    // friend 0 drops after a while and comes back with the token
+    let dropped = false, back = false;
+    const t0 = Date.now();
+    while (!room.ref.done && Date.now() - t0 < 60000) {
+      await wait(20);
+      if (!dropped && room.ref.match.handNo >= 1) {
+        dropped = true;
+        guests[0].room.close();
+        await wait(50);
+        check(room.ref.connected[1] === false && room.lobby().seats[1].connected === false, 'a dropped friend is marked away');
+        const g = guests[0];
+        g.ses = page(seed, (m) => g.room.send(m));
+        g.room = new R.GuestRoom({ net, code, name: 'Friend 0', token: g.token, onWelcome: (p) => { back = p === 1; }, onGame: (m) => g.ses.receive(m) });
+        await g.room.connect();
+      }
+    }
+    const sum = await room.done;
+    await wait(30);
+    check(back && room.ref.connected[1], `the friend got seat 1 back with the token`);
+    check(sum.finished && sum.scores.reduce((a, b) => a + b, 0) === 0, `match finished, zero-sum (${sum.scores})`);
+    const all = [hostSes, guests[0].ses, guests[1].ses];
+    check(all.every((s) => s.isDone() && JSON.stringify(s.match.scores) === JSON.stringify(sum.scores)), 'host and both friends see the final scores');
+    check(guests[0].ses.match.hands.length === sum.hands, `the returning friend has all ${sum.hands} hands`);
+    check(all.every((s) => s.errors.length === 0), 'no answers refused: ' + all.map((s) => s.errors.join(';')));
+    room.close();
+  }
+
+  // a full table turns a 4th friend away; kick frees a seat
+  {
+    const net = fakeNet();
+    const room = new R.HostRoom({ net, name: 'H', settings, rules: RULES });
+    const code = await room.open();
+    const gs = [];
+    for (let i = 0; i < 4; i++) {
+      const g = { refused: null, kicked: null };
+      g.room = new R.GuestRoom({ net, code, name: 'G' + i, onRefused: (m) => { if (m.t === 'full') g.refused = m; else g.kicked = m; } });
+      await g.room.connect();
+      gs.push(g);
+    }
+    await wait(150);
+    check(gs[3].refused && !gs[0].refused, 'a 4th friend is turned away from a full table');
+    room.kick(2);
+    await wait(800);
+    check(gs[1].kicked && room.seats[2] === null && room.lobby().seats[2].kind === 'bot', 'kicking frees the seat for a bot');
+    room.close();
+  }
+
+  console.log(`${fail ? 'FAIL' : 'PASS'}  ${pass}/${pass + fail}  multiplayer rooms`);
+  process.exit(fail ? 1 : 0);
+}
+main().catch((e) => { console.log('CRASH', e && e.stack || e); process.exit(1); });

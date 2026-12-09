@@ -9,6 +9,8 @@
   var RULES = BASE_RULES;      // the current game's rules: the base rules with its house options (set when a game starts)
   var C = window.HKMJ_COACH, STATS = window.HKMJ_STATS;
   var REF = window.HKMJ_REFEREE, CL = window.HKMJ_CLIENT;     // online multiplayer (2026-12-09)
+  var ROOM = window.HKMJ_ROOM, PN = window.HKMJ_PEERNET;
+  var MP_KEY = 'hkmj.online.v1';         // {code, token, name, player}: lets a friend's page take its seat back
   var HALF_GUN = (RULES.payout_scheme || 'full_gun') === 'half_gun';
 var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowers and full sets score fan
   var SAVE_KEY = 'hkmj.save.v1', PREF_KEY = 'hkmj.prefs.v1', STATS_KEY = 'hkmj.stats.v1';
@@ -117,6 +119,8 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     }).join('');
     showCard('<h2>HK Mahjong</h2><p>Hong Kong rules, half-spicy payouts (' + (HALF_GUN ? 'a discarder pays double, the other two pay single; ' + (H.selfDrawPay(RULES) === 1 ? 'on a self-draw everyone pays single (the self-draw fan already raises the base)' : 'a self-draw costs everyone ' + (H.selfDrawPay(RULES) === 2 ? 'double' : H.selfDrawPay(RULES) + ' ×')) : 'full gun: a discarder pays for everyone') + '). You play one seat against three bots.</p>' +
       saveHtml +
+      '<div class="savebox online"><span><b>Play online with friends:</b> host a table and send them the link, or join with a code. Your name <input type="text" id="myName" maxlength="20" value="' + esc(prefs.name || '') + '" placeholder="Your name"></span>' +
+      '<button class="primary" id="hostBtn">Host a game</button><input type="text" id="joinCode" maxlength="12" placeholder="Code, e.g. JADE-42" size="14"><button class="secondary" id="joinBtn">Join</button></div>' +
       '<div class="setup-grid"><div class="field"><h3>Game</h3><div class="modes">' + modes + '</div></div>' +
       houseHtml() +
       '<div class="field"><h3>Opponents</h3><div class="bots">' + bots + '</div>' +
@@ -134,6 +138,13 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     if ($('dropBtn')) $('dropBtn').onclick = function () { if (confirm('Discard the saved game?')) { clearSave(); if (st.ses) st.ses = null; showSetup(); } };
     if ($('backBtn')) $('backBtn').onclick = function () { hideCard(); runLoop(); };
     $('statsBtn2').onclick = function () { showStats(showSetup); };
+    $('hostBtn').onclick = function () { readSetup(); hostOnline(); };
+    $('joinBtn').onclick = function () {
+      readSetup();
+      var code = ROOM.normCode($('joinCode').value);
+      if (!code) { alert('Type the code your host gave you, for example JADE-42.'); return; }
+      joinOnline(code);
+    };
     Array.prototype.forEach.call(document.querySelectorAll('.hchk, #hMin'), function (el) {
       el.onchange = function () { readHouse(); savePrefs(); $('hNote').innerHTML = houseNote(prefs.house); };
     });
@@ -180,6 +191,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   }
 
   function readSetup() {
+    if ($('myName')) prefs.name = ROOM.cleanName($('myName').value, '');
     var m = document.querySelector('input[name=mode]:checked');
     if (m) prefs.mode = m.value;
     Array.prototype.forEach.call(document.querySelectorAll('.bt'), function (s) { prefs.bots[+s.dataset.r - 1].type = s.value; });
@@ -292,6 +304,8 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
    * same tab: open the page with ?mp=local. Undo is off online.
    */
   function leaveOnline() {
+    if (st.room) { st.room.close(); st.room = null; }
+    if (st.guest) { st.guest.close(); st.guest = null; }
     if (st.ref) { st.ref.stop(); st.ref = null; }
     if (st.ses && st.ses.remote) st.ses.onUpdate = null;
     st.deadline = null;
@@ -312,6 +326,115 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     $('game').hidden = false;
     ref.connect(0);
     ref.run().catch(function (e) { console.error(e); });
+  }
+
+  /** Show an online game in this page (host or friend). */
+  function beginRemote(ses) {
+    hideCard();
+    st.ses = ses; st.prompt = null; st.resolve = null; st.handCard = false; st.finalShown = false; st.answered = null;
+    $('table').innerHTML = '';
+    $('game').hidden = false;
+  }
+
+  function onlineError(title, e, back) {
+    showCard('<h2>' + esc(title) + '</h2><p class="err">' + esc(e && e.message || e) + '</p><div class="btns"><button class="primary" id="errBtn">Back</button></div>');
+    $('errBtn').onclick = function () { st.ses = null; (back || showSetup)(); };
+  }
+
+  function seatRows(lb, me, host) {
+    return lb.seats.map(function (s, p) {
+      var where = p === me ? 'You' : (lb.seats[0] && p === 0 ? 'Host' : ['', 'Host’s right', 'Across from the host', 'Host’s left'][p]);
+      var who = s.kind === 'bot' ? '<span class="muted">Open: a bot plays (' + esc(BOT_NAME[s.type] || s.type) + ' · ' + esc(B.DIFFICULTY[s.difficulty] ? B.DIFFICULTY[s.difficulty].level + ' ' + B.DIFFICULTY[s.difficulty].name : s.difficulty) + ')</span>'
+        : '<b>' + esc(s.name) + '</b>' + (s.connected === false ? ' <span class="muted">(away)</span>' : '');
+      var btn = host && p > 0 && s.kind === 'guest' && !lb.started ? ' <button class="secondary small" data-kick="' + p + '">Remove</button>' : '';
+      return '<tr><td>' + where + '</td><td>' + who + btn + '</td></tr>';
+    }).join('');
+  }
+  function settingsLine(lb) {
+    var st2 = lb.settings;
+    return esc(MODE_NAME[st2.mode] || st2.mode) + ' · ' + esc(houseSummary(st2.house)) + ' · claim window ' + Math.round(st2.claimMs / 1000) + ' s · ' +
+      (st2.turnMs ? 'turn timer ' + Math.round(st2.turnMs / 1000) + ' s' : 'no turn timer') + ' · coach ' + (st2.coach ? 'on' : 'off');
+  }
+
+  /** Host: open a table, show the lobby, start the referee on Start. */
+  function hostOnline() {
+    st.token++;
+    showCard('<h2>Opening a table…</h2><p>Connecting to the free PeerJS broker that introduces the browsers.</p>');
+    var ses = null;
+    var room = new ROOM.HostRoom({ net: PN.net, name: prefs.name || 'Host', rules: BASE_RULES,
+      settings: { mode: prefs.mode, house: prefs.house, claimMs: 10000, turnMs: 0, coach: false,
+        botDelayMs: SPEEDS[prefs.speed] || 0, bots: prefs.bots.map(function (b) { return { type: b.type, difficulty: b.difficulty }; }) },
+      onLocal: function (m) { var c = JSON.parse(JSON.stringify(m)); setTimeout(function () { if (ses) ses.receive(c); }, 0); },
+      onChange: function () { if (!room.started && st.room === room) showLobby(); } });
+    st.room = room;
+    room.open().then(showLobby, function (e) { st.room = null; onlineError('Could not open a table', e); });
+
+    function showLobby() {
+      var lb = room.lobby(), link = location.origin + location.pathname + '?room=' + lb.code;
+      showCard('<h2>Your table: ' + esc(lb.code) + '</h2>' +
+        '<p>Send your friends this link (or the code). They type a name and take a seat; seats nobody takes are played by bots.</p>' +
+        '<div class="savebox"><input type="text" id="roomLink" readonly value="' + esc(link) + '" style="flex:1;min-width:240px"><button class="secondary" id="copyLink">Copy link</button></div>' +
+        '<table><tbody>' + seatRows(lb, 0, true) + '</tbody></table>' +
+        '<p class="help">' + settingsLine(lb) + '</p>' +
+        '<div class="btns"><button class="secondary" id="closeRoom">Close the table</button><button class="primary" id="startRoom">Start</button></div>');
+      $('copyLink').onclick = function () {
+        var el = $('roomLink'); el.select();
+        try { navigator.clipboard.writeText(el.value); } catch (e) { document.execCommand('copy'); }
+        this.textContent = 'Copied';
+      };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-kick]'), function (b) { b.onclick = function () { room.kick(+b.dataset.kick); }; });
+      $('closeRoom').onclick = function () { room.close(); st.room = null; showSetup(); };
+      $('startRoom').onclick = function () {
+        ses = new CL.RemoteSession({ rules: BASE_RULES, onUpdate: onRemote, send: function (m) { var c = JSON.parse(JSON.stringify(m)); setTimeout(function () { room.local(c); }, 0); } });
+        beginRemote(ses);
+        var seed = 'o' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+        st.ref = room.start(seed);
+        room.done.catch(function (e) { console.error(e); });
+      };
+    }
+  }
+
+  /** Friend: connect to a table by code, wait in the lobby, then play. */
+  function joinOnline(code) {
+    st.token++;
+    var saved = load(MP_KEY), token = saved && saved.code === code ? saved.token : null;
+    var name = prefs.name || (saved && saved.name) || '';
+    if (!name) {
+      showCard('<h2>Join table ' + esc(code) + '</h2><p>What should the others call you?</p>' +
+        '<div class="savebox"><input type="text" id="joinName" maxlength="20" placeholder="Your name" style="flex:1"><button class="primary" id="joinGo">Join</button></div>');
+      $('joinName').focus();
+      $('joinGo').onclick = function () {
+        var n = ROOM.cleanName($('joinName').value, '');
+        if (!n) return;
+        prefs.name = n; savePrefs();
+        joinOnline(code);
+      };
+      return;
+    }
+    showCard('<h2>Joining ' + esc(code) + '…</h2><p>Connecting to the host’s browser.</p>');
+    var ses = null, room = null, gotGame = false;
+    room = new ROOM.GuestRoom({ net: PN.net, code: code, name: name, token: token,
+      onWelcome: function (p, tok) { store(MP_KEY, { code: code, token: tok, name: name, player: p }); },
+      onLobby: function (lb) { if (!gotGame) waitingCard(lb); },
+      onGame: function (m) {
+        if (!gotGame) {
+          gotGame = true;
+          ses = new CL.RemoteSession({ rules: BASE_RULES, onUpdate: onRemote, send: function (x) { room.send(x); } });
+          beginRemote(ses);
+        }
+        ses.receive(m);
+      },
+      onRefused: function (m) { if (ses && ses.isDone()) return; onlineError(gotGame ? 'The table has closed' : 'Could not join ' + code, m.msg); },
+      onClose: function () { if (st.ses === ses && ses && !ses.isDone()) onlineError('Lost the connection to the host', 'The host’s page closed or the connection dropped. Open the link again to take your seat back.'); } });
+    st.guest = room;
+    room.connect().catch(function (e) { onlineError('Could not join ' + code, e); });
+
+    function waitingCard(lb) {
+      showCard('<h2>Table ' + esc(code) + '</h2><p>You have a seat. The game begins when the host presses Start.</p>' +
+        '<table><tbody>' + seatRows(lb, room.player, false) + '</tbody></table><p class="help">' + settingsLine(lb) + '</p>' +
+        '<div class="btns"><button class="secondary" id="leaveRoom">Leave</button></div>');
+      $('leaveRoom').onclick = function () { room.close(); store(MP_KEY, null); st.guest = null; history.replaceState(null, '', location.pathname); showSetup(); };
+    }
   }
 
   function onRemote(ses, msg) {
@@ -833,7 +956,10 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       if (prefs.autoPass && st.prompt && st.prompt.type === 'call') answer(null);
     };
     $('speed').onchange = function () { prefs.speed = this.value; savePrefs(); if (st.ref) st.ref.botDelayMs = SPEEDS[prefs.speed] || 0; };
-    $('newGameBtn').onclick = function () { showSetup(); };
+    $('newGameBtn').onclick = function () {
+      if (st.ses && st.ses.remote && !st.ses.isDone() && !confirm(st.room ? 'Leave this online game? It ends the game for everyone at your table.' : 'Leave this online game? A bot will play your seat; open the link again to come back.')) return;
+      showSetup();
+    };
     document.addEventListener('keydown', function (ev) {
       if (ev.target.tagName === 'SELECT' || ev.target.tagName === 'INPUT' || !$('overlay').hidden) return;
       var key = ev.key.toLowerCase();
@@ -1018,6 +1144,8 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
 
   // ---------------------------------------------------------------- start
   wire();
+  var roomInUrl = (location.search.match(/[?&]room=([^&]+)/) || [])[1];
   if (/[?&]mp=local\b/.test(location.search)) startLocalOnline();
+  else if (roomInUrl && ROOM.normCode(decodeURIComponent(roomInUrl))) joinOnline(ROOM.normCode(decodeURIComponent(roomInUrl)));
   else showSetup();
 })();

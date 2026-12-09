@@ -1,0 +1,253 @@
+/*
+ * HK mahjong online multiplayer: rooms (2026-12-09).
+ *
+ * A room is the host's game before and during play. The host's page makes a
+ * room with a short code (e.g. JADE-42); friends open the link with that code,
+ * type a name and take a seat. When the host presses Start, the host's page
+ * starts the referee and from then on every game message goes through here.
+ *
+ * Who sits where: physical player 0 is the host; friends take players 1, 2, 3
+ * in the order they join (1 sits on the host's right). Seats nobody takes are
+ * played by bots. Where East sits is decided by the deal, as in single player.
+ *
+ * Each friend gets a secret token when they take a seat. Their page keeps it
+ * (localStorage), so after a refresh or a dropped connection it can say "this
+ * is me again" and get the same seat back.
+ *
+ * The connection itself comes from a `net` object (PeerJS in the browser,
+ * see peer-net.js; an in-memory fake in the tests):
+ *   net.host(id, {onConnect(conn)})  -> Promise<{close()}>
+ *   net.join(id)                     -> Promise<conn>
+ *   conn: {send(msg), close(), onMessage(fn), onClose(fn)}
+ *
+ * Messages, guest -> host: {t:'hello', name, token}, {t:'act'|'next', ...} (game), {t:'ping'}
+ * host -> guest: {t:'welcome', player, token}, {t:'full'|'kicked', msg},
+ *                {t:'lobby', lobby}, game messages {t:'state'|'hand'|'error'}
+ *
+ * Works as a classic <script> (window.HKMJ_ROOM) and as a Node module.
+ */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./referee.js'));
+  else root.HKMJ_ROOM = factory(root.HKMJ_REFEREE);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (REF) {
+  'use strict';
+
+  var WORDS = ['JADE', 'PEAR', 'KITE', 'LAMP', 'MOON', 'PINE', 'ROSE', 'SILK', 'TIDE', 'WAVE', 'LION', 'FERN', 'GOLD', 'IRIS', 'PLUM', 'RUBY',
+    'BAMB', 'DOTS', 'WIND', 'STAR', 'TEAK', 'CLAY', 'MINT', 'SAGE'];
+  var PREFIX = 'hkmj-room-';
+
+  function newCode(rand) {
+    rand = rand || Math.random;
+    return WORDS[Math.floor(rand() * WORDS.length)] + '-' + (10 + Math.floor(rand() * 90));
+  }
+  /** Tidy a typed code: 'jade 42' -> 'JADE-42'; null if it is not a code. */
+  function normCode(s) {
+    var m = String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().match(/^([A-Z]{3,6}) ?(\d{2,3})$/);
+    return m ? m[1] + '-' + m[2] : null;
+  }
+  function peerId(code) { return PREFIX + code.toLowerCase(); }
+  function newToken(rand) {
+    rand = rand || Math.random;
+    var s = '';
+    for (var i = 0; i < 4; i++) s += Math.floor(rand() * 0x100000000).toString(36);
+    return s;
+  }
+  /** Close after a moment, so a last message still gets through. */
+  function closeSoon(c) { setTimeout(function () { try { c.close(); } catch (e) { /* gone */ } }, 500); }
+  function cleanName(n, fallback) {
+    n = String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
+    return n || fallback;
+  }
+
+  // ------------------------------------------------------------------ host
+  /**
+   * opts: {net, name (host's), settings: {mode, house, claimMs, turnMs, coach,
+   *        bots: 3 x {type, difficulty} for players 1-3 if nobody takes them},
+   *        rules, onChange(room) (lobby changed), onLocal(msg) (game message for the host's own page),
+   *        refereeOpts (extra Referee options, e.g. timers in tests), rand}
+   */
+  function HostRoom(opts) {
+    this.opts = opts;
+    this.net = opts.net;
+    this.code = null;
+    this.seats = [{ kind: 'host', name: cleanName(opts.name, 'Host'), connected: true }, null, null, null];
+    this.conns = [null, null, null, null];
+    this.tokens = [null, null, null, null];
+    this.settings = opts.settings;
+    this.ref = null;
+    this.started = false;
+    this.link = null;
+  }
+
+  /** Open the room under a fresh code (tries a few if a code is taken). */
+  HostRoom.prototype.open = async function () {
+    var self = this, last = null;
+    for (var tries = 0; tries < 5; tries++) {
+      var code = newCode(this.opts.rand);
+      try {
+        this.link = await this.net.host(peerId(code), { onConnect: function (c) { self._onConnect(c); } });
+        this.code = code;
+        return code;
+      } catch (e) {
+        last = e;
+        if (!(e && e.type === 'unavailable-id')) throw e;
+      }
+    }
+    throw last;
+  };
+
+  HostRoom.prototype._onConnect = function (conn) {
+    var self = this, player = null;
+    conn.onMessage(function (msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (player === null) {
+        if (msg.t === 'hello') player = self._hello(conn, msg);
+        return;
+      }
+      if (self.conns[player] !== conn) return;          // an old connection of a player who came back
+      if (msg.t === 'act' || msg.t === 'next') { if (self.ref) self.ref.receive(player, msg); }
+    });
+    conn.onClose(function () {
+      if (player === null || self.conns[player] !== conn) return;
+      self._gone(player);
+    });
+  };
+
+  /** A page says hello: give it a seat (or its old seat back). Returns its player number or null. */
+  HostRoom.prototype._hello = function (conn, msg) {
+    var p = -1, i;
+    if (msg.token) for (i = 1; i < 4; i++) if (this.tokens[i] && this.tokens[i] === msg.token) p = i;
+    if (p < 0) {
+      if (this.started) { conn.send({ t: 'full', msg: 'This game has already started.' }); return null; }
+      for (i = 1; i < 4 && p < 0; i++) if (!this.seats[i]) p = i;
+      if (p < 0) { conn.send({ t: 'full', msg: 'All three seats are taken.' }); return null; }
+      this.tokens[p] = newToken(this.opts.rand);
+      this.seats[p] = { kind: 'guest', name: cleanName(msg.name, 'Player ' + (p + 1)), connected: true };
+    } else {
+      // the same person again: the old connection, if any, is dropped
+      var old = this.conns[p];
+      this.conns[p] = null;
+      if (old) try { old.close(); } catch (e) { /* already gone */ }
+      if (msg.name) this.seats[p].name = cleanName(msg.name, this.seats[p].name);
+      this.seats[p].connected = true;
+    }
+    this.conns[p] = conn;
+    conn.send({ t: 'welcome', player: p, token: this.tokens[p], code: this.code });
+    if (this.started) this.ref.connect(p);
+    this._changed();
+    return p;
+  };
+
+  HostRoom.prototype._gone = function (p) {
+    this.conns[p] = null;
+    if (!this.seats[p]) return;
+    if (this.started) {
+      this.seats[p].connected = false;
+      this.ref.disconnect(p);
+    } else {
+      // before the start a seat just frees up (the token stops working)
+      this.seats[p] = null;
+      this.tokens[p] = null;
+    }
+    this._changed();
+  };
+
+  /** Host removes a guest before the start. */
+  HostRoom.prototype.kick = function (p) {
+    if (this.started || p < 1 || !this.seats[p]) return;
+    var c = this.conns[p];
+    if (c) { try { c.send({ t: 'kicked', msg: 'The host removed you from the table.' }); } catch (e) { /* gone */ } closeSoon(c); }
+    this.conns[p] = null; this.seats[p] = null; this.tokens[p] = null;
+    this._changed();
+  };
+
+  HostRoom.prototype.setSettings = function (s) { if (!this.started) { this.settings = s; this._changed(); } };
+
+  HostRoom.prototype.lobby = function () {
+    var self = this;
+    return {
+      code: this.code, started: this.started,
+      seats: this.seats.map(function (s, p) {
+        if (s) return { kind: s.kind, name: s.name, connected: s.connected };
+        var b = self.settings.bots[p - 1];
+        return { kind: 'bot', name: null, type: b.type, difficulty: b.difficulty };
+      }),
+      settings: { mode: this.settings.mode, house: this.settings.house, claimMs: this.settings.claimMs, turnMs: this.settings.turnMs, coach: !!this.settings.coach }
+    };
+  };
+
+  HostRoom.prototype._changed = function () {
+    var lb = this.lobby();
+    for (var p = 1; p < 4; p++) if (this.conns[p]) this.conns[p].send({ t: 'lobby', lobby: lb });
+    if (this.opts.onChange) this.opts.onChange(this);
+  };
+
+  /** Start the match: empty seats become bots. Returns the referee (already running). */
+  HostRoom.prototype.start = function (seed) {
+    if (this.started) return this.ref;
+    var self = this, st = this.settings;
+    var seats = this.seats.map(function (s, p) {
+      if (s) return { kind: 'human', name: s.name };
+      var b = st.bots[p - 1];
+      return { kind: 'bot', type: b.type, difficulty: b.difficulty };
+    });
+    this.started = true;
+    this.ref = new REF.Referee(Object.assign({
+      rules: this.opts.rules, house: st.house, mode: st.mode, seed: seed, seats: seats,
+      claimMs: st.claimMs, turnMs: st.turnMs, coach: !!st.coach, botDelayMs: st.botDelayMs,
+      send: function (p, msg) {
+        if (p === 0) { if (self.opts.onLocal) self.opts.onLocal(msg); }
+        else if (self.conns[p]) self.conns[p].send(msg);
+      }
+    }, this.opts.refereeOpts || {}));
+    this._changed();
+    this.ref.connect(0);
+    for (var p = 1; p < 4; p++) if (this.conns[p]) this.ref.connect(p);
+    this.done = this.ref.run();
+    return this.ref;
+  };
+
+  /** The host's own answers. */
+  HostRoom.prototype.local = function (msg) { if (this.ref) this.ref.receive(0, msg); };
+
+  HostRoom.prototype.close = function () {
+    if (this.ref) this.ref.stop();
+    for (var p = 1; p < 4; p++) if (this.conns[p]) { try { this.conns[p].send({ t: 'kicked', msg: 'The host closed the table.' }); } catch (e) { /* gone */ } closeSoon(this.conns[p]); }
+    var link = this.link;
+    if (link) setTimeout(function () { link.close(); }, 600);
+  };
+
+  // ----------------------------------------------------------------- guest
+  /**
+   * opts: {net, code, name, token, onWelcome(player, token), onLobby(lobby),
+   *        onGame(msg), onRefused(msg), onClose()}
+   */
+  function GuestRoom(opts) {
+    this.opts = opts;
+    this.conn = null;
+    this.player = null;
+    this.lobby = null;
+    this.closed = false;
+  }
+
+  GuestRoom.prototype.connect = async function () {
+    var self = this, o = this.opts;
+    var conn = await o.net.join(peerId(o.code));
+    this.conn = conn;
+    conn.onMessage(function (msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.t === 'welcome') { self.player = msg.player; if (o.onWelcome) o.onWelcome(msg.player, msg.token); }
+      else if (msg.t === 'lobby') { self.lobby = msg.lobby; if (o.onLobby) o.onLobby(msg.lobby); }
+      else if (msg.t === 'full' || msg.t === 'kicked') { self.closed = true; if (o.onRefused) o.onRefused(msg); }
+      else if (msg.t === 'state' || msg.t === 'hand' || msg.t === 'error') { if (o.onGame) o.onGame(msg); }
+    });
+    conn.onClose(function () { if (o.onClose) o.onClose(); });
+    conn.send({ t: 'hello', name: o.name, token: o.token || null });
+    return conn;
+  };
+
+  GuestRoom.prototype.send = function (msg) { if (this.conn) this.conn.send(msg); };
+  GuestRoom.prototype.close = function () { this.closed = true; if (this.conn) this.conn.close(); };
+
+  return { HostRoom: HostRoom, GuestRoom: GuestRoom, newCode: newCode, normCode: normCode, peerId: peerId, cleanName: cleanName };
+});
