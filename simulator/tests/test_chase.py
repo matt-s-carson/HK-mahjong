@@ -1,0 +1,174 @@
+"""Limit-hand chase study (chase.py): target distances, deal building,
+chaser decisions and a paired deal end to end."""
+import os
+import random
+import sys
+import unittest
+from collections import Counter
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import yaml_lite
+import chase
+from chase import TARGETS, NineGatesPlan, ChaserBot, make_hand, place_hand, seat_positions
+from game import Game
+from scoring import Ctx, score
+from tiles import build_wall, parse, counts_of, full_set
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CFG = yaml_lite.load(chase.DEFAULT_CFG)
+
+
+def C(s):
+    return counts_of(parse(s))
+
+
+def dist(target, s, melds=()):
+    return TARGETS[target][0].shanten(C(s), list(melds))
+
+
+class Distances(unittest.TestCase):
+    def test_nine_gates(self):
+        self.assertEqual(dist("nine_gates", "1112345678999p"), 0)       # 9-sided wait
+        self.assertEqual(dist("nine_gates", "111234567899p5s"), 1)
+        self.assertEqual(dist("nine_gates", "111234567899p5p"), 0)      # spare 5p, needs 9p
+        self.assertEqual(dist("nine_gates", "11123456789p 1234z"), 2)
+        self.assertEqual(NineGatesPlan(1).shanten(C("1112345678999p"), [("pung", 0, False)]),
+                         chase.INF)
+
+    def test_nine_gates_scores_as_limit(self):
+        c = C("11123456789995p")
+        s = score(c, [], Ctx(13, self_draw=True, seat=1), CFG)
+        self.assertIn("nine_gates", s.items)
+        self.assertEqual(dist("nine_gates", "1112345678999p") + 1, 1)
+
+    def test_orphans(self):
+        self.assertEqual(dist("thirteen_orphans", "19m19p19s1234567z"), 0)
+        self.assertEqual(dist("thirteen_orphans", "19m19p19s123456z5m"), 1)
+
+    def test_all_honours_counts_off_tiles(self):
+        # 3 pungs + pair of honours + 2 number tiles: each must be swapped
+        self.assertEqual(dist("all_honours", "111222333z44z5m6m"), 2)
+        self.assertEqual(dist("all_honours", "1112223334445z"), 0)
+        # only four honours: nine tiles to replace
+        self.assertGreaterEqual(dist("all_honours", "1122z123456789m"), 9)
+
+    def test_pure_terminals(self):
+        self.assertEqual(dist("pure_terminals", "111999m111p99p99s"), 0)
+        self.assertGreaterEqual(dist("pure_terminals", "19m19p19s 1234567z"), 7)
+
+    def test_winds_and_dragons(self):
+        self.assertEqual(dist("great_four_winds", "111222333444z5m"), 0)
+        self.assertEqual(dist("great_three_dragons", "555666777z123m4p"), 0)
+        self.assertEqual(dist("great_three_dragons", "556677z123m456p9s"), 3)
+
+    def test_jade(self):
+        self.assertEqual(dist("jade_dragon", "666z123456789s9s"), 0)
+
+
+class Deals(unittest.TestCase):
+    def test_make_hand_counts(self):
+        rng = random.Random(3)
+        for t in TARGETS:
+            for m in chase.M_RANGE[t]:
+                h = make_hand(rng, t, m)
+                self.assertEqual(len(h), 13)
+                pool = set(TARGETS[t][1])
+                self.assertEqual(sum(1 for k in h if k in pool), m, (t, m))
+                self.assertTrue(all(v <= 4 for v in Counter(h).values()))
+
+    def test_orphans_distance_is_13_minus_m(self):
+        rng = random.Random(5)
+        for m in range(6, 14):
+            h = make_hand(rng, "thirteen_orphans", m)
+            self.assertEqual(TARGETS["thirteen_orphans"][0].shanten(counts_of(h), []), 13 - m)
+
+    def test_nine_gates_distance_is_13_minus_m(self):
+        rng = random.Random(6)
+        for m in range(6, 14):
+            h = make_hand(rng, "nine_gates", m)
+            self.assertEqual(TARGETS["nine_gates"][0].shanten(counts_of(h), []), 13 - m)
+
+    def test_place_hand_keeps_tile_set_and_deals_it(self):
+        rng = random.Random(7)
+        for seed in (1, 2, 3):
+            hand = make_hand(rng, "thirteen_orphans", 11)
+            w = place_hand(build_wall(seed), chase.SEAT, hand, rng)
+            self.assertEqual(Counter(w), Counter(full_set()))
+            self.assertEqual(sorted(w[p] for p in seat_positions(chase.SEAT)), sorted(hand))
+            c, nf = chase.start_hand(w, CFG)
+            self.assertEqual(c, counts_of(hand))
+            self.assertEqual(nf, 0)
+
+
+class Chaser(unittest.TestCase):
+    def table(self, hand_s, target):
+        g = Game(build_wall(1), [None] * 4, CFG)
+        g.deal()
+        p = g.players[chase.SEAT]
+        p.counts = C(hand_s)
+        return g, ChaserBot(random.Random(1), CFG, TARGETS[target][0])
+
+    def test_discards_off_target_tile(self):
+        g, b = self.table("19m19p19s123456z5m5p", "thirteen_orphans")
+        self.assertIn(b.decide_discard(g, chase.SEAT), (4, 13))
+
+    def test_concealed_target_never_claims(self):
+        g, b = self.table("19m19p19s12345z55z", "thirteen_orphans")
+        self.assertIsNone(b.decide_call(g, chase.SEAT, 31, ["pung"]))
+
+    def test_claims_pung_that_helps(self):
+        g, b = self.table("1122z3344z5m6m7m89p", "all_honours")
+        self.assertEqual(b.decide_call(g, chase.SEAT, 27, ["pung"]), "pung")
+        # a chow never helps all honours
+        g, b = self.table("1122z3344z5m6m7m89p", "all_honours")
+        self.assertIsNone(b.decide_call(g, chase.SEAT, 4, [("chow", 3)]))
+
+
+class Report(unittest.TestCase):
+    def test_summary_numbers(self):
+        rows = [{"diff": 10, "chase_net": 20, "ev_net": 10, "chase_out": "win_target",
+                 "ev_out": "other_won", "ev_hit": 0},
+                {"diff": -30, "chase_net": -30, "ev_net": 0, "chase_out": "dealt_in",
+                 "ev_out": "wall", "ev_hit": 0}]
+        x = chase.summarise(rows)
+        self.assertEqual(x["n"], 2)
+        self.assertAlmostEqual(x["diff"], -10)
+        self.assertAlmostEqual(x["chase_hit"], 50)
+        self.assertAlmostEqual(x["chase_in"], 50)
+        self.assertAlmostEqual(x["se"], 20)        # sd 28.28 / sqrt 2
+
+    def test_report_writes_file(self):
+        import csv
+        import tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "deals.csv"), "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=chase.FIELDS)
+            w.writeheader()
+            for i in range(40):
+                w.writerow({"deal": "nine_gates", "target": "nine_gates", "m": 12, "seed": i,
+                            "start_dist": 1, "flowers": 0, "chase_net": 8 if i % 2 else -8,
+                            "ev_net": 0, "diff": 8 if i % 2 else -8, "chase_out": "other_won",
+                            "chase_fan": "", "ev_out": "wall", "ev_fan": "", "ev_hit": 0,
+                            "chase_items": "", "ev_items": ""})
+        text, th = chase.report(d)
+        self.assertIn("| 1 | 40 | +0.0", text)
+        self.assertIsNone(th["nine_gates"])
+        self.assertTrue(os.path.exists(os.path.join(d, "report.md")))
+
+
+class EndToEnd(unittest.TestCase):
+    def test_paired_deal_runs(self):
+        cfg = CFG
+        chase._init(chase.DEFAULT_CFG)
+        rows = chase.play_deal(8000001, "thirteen_orphans", 11, chase._W["cfg"],
+                               chase._W["est"], chase._W["vm"])
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual(r["start_dist"], 2)
+        self.assertEqual(r["diff"], r["chase_net"] - r["ev_net"])
+        self.assertIn(r["chase_out"], ("win_target", "win_limit", "win_other", "dealt_in", "other_won", "wall"))
+
+
+if __name__ == "__main__":
+    unittest.main()
