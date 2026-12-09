@@ -400,14 +400,38 @@ def jobs_for(plan_name, n, seed_start):
     return out
 
 
+def _clean_resume(path):
+    """After an interrupted run (PC shut down mid-write), keep only jobs whose
+    rows are all present and complete; rewrite the file without the rest.
+    Returns the set of finished jobs."""
+    with open(path, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    groups = {}
+    for r in rows:
+        if any(r.get(f) is None for f in FIELDS):
+            continue                      # cut-off last line
+        try:
+            key = (int(r["seed"]), r["deal"], int(r["m"]))
+            int(r["diff"])
+        except (TypeError, ValueError):
+            continue
+        groups.setdefault(key, []).append(r)
+    keep = {k: g for k, g in groups.items()
+            if len(g) == (len(TARGETS) if k[1] == "natural" else 1)}
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=FIELDS)
+        w.writeheader()
+        for g in keep.values():
+            w.writerows(g)
+    return set(keep)
+
+
 def run(cfg_path, jobs, workers, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "deals.csv")
     done = set()
     if os.path.exists(path):              # resume: skip jobs already written
-        with open(path, newline="") as fh:
-            for r in csv.DictReader(fh):
-                done.add((int(r["seed"]), r["deal"], int(r["m"])))
+        done = _clean_resume(path)
     todo = [j for j in jobs if j not in done]
     print("%d jobs, %d already done" % (len(jobs), len(jobs) - len(todo)), file=sys.stderr)
     new = not os.path.exists(path)

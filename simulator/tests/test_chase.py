@@ -157,6 +157,27 @@ class Report(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(d, "report.md")))
 
 
+class Resume(unittest.TestCase):
+    def test_cut_off_file_keeps_only_whole_jobs(self):
+        import csv
+        import tempfile
+        p = os.path.join(tempfile.mkdtemp(), "deals.csv")
+        base = {f: "" for f in chase.FIELDS}
+        base.update({"start_dist": 1, "flowers": 0, "chase_net": 0, "ev_net": 0, "diff": 0,
+                     "chase_out": "wall", "ev_out": "wall", "ev_hit": 0})
+        with open(p, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=chase.FIELDS)
+            w.writeheader()
+            w.writerow(dict(base, deal="nine_gates", target="nine_gates", m=12, seed=1))
+            for t in list(TARGETS)[:3]:      # natural job with only 3 of 7 rows
+                w.writerow(dict(base, deal="natural", target=t, m=0, seed=2))
+            fh.write("nine_gates,nine_gates,11,3,2,0,-8")     # cut-off line
+        done = chase._clean_resume(p)
+        self.assertEqual(done, {(1, "nine_gates", 12)})
+        with open(p, newline="") as fh:
+            self.assertEqual(len(list(csv.DictReader(fh))), 1)
+
+
 class EndToEnd(unittest.TestCase):
     def test_paired_deal_runs(self):
         cfg = CFG
