@@ -44,6 +44,9 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       bots:[{ type: 'ev', difficulty: B.DEFAULT_DIFFICULTY }, { type: 'ev', difficulty: B.DEFAULT_DIFFICULTY }, { type: 'ev', difficulty: B.DEFAULT_DIFFICULTY }] };
   }
   var prefs = Object.assign(defaultPrefs(), load(PREF_KEY) || {});
+  // Every house rule starts ticked each time the page loads (user's request 2026-12-09); the
+  // minimum fan keeps the last choice. Unticking still works for that visit and its saves.
+  prefs.house = Object.assign({}, SS.normHouse(prefs.house, BASE_RULES), { kong_fan: true, voided_suit: true, seven_pairs: true, jade_dragons: true });
   function savePrefs() { store(PREF_KEY, prefs); }
 
   // ---------------------------------------------------------------- state
