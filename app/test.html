@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HK Mahjong engine and bot tests</title>
+<style>
+  :root { --bg: #fafaf7; --fg: #1d1d1b; --muted: #6b6b66; --line: #deded8; --ok: #1f7a3a; --bad: #b3261e; --code: #f0f0ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171716; --fg: #ececE6; --muted: #a0a09a; --line: #34342f; --ok: #5cc47c; --bad: #ff8a80; --code: #23231f; }
+  }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px 16px; }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 4px; }
+  p { color: var(--muted); margin: 0 0 16px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  pre { background: var(--code); padding: 8px; overflow-x: auto; font-size: 12px; margin: 8px 0 0; white-space: pre-wrap; max-height: 420px; overflow-y: auto; }
+  #summary { font-size: 18px; font-weight: 600; }
+  button, select { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--code); color: var(--fg); }
+  button { cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 8px 0; }
+  .seat { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .seat b { display: block; margin-bottom: 4px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HK Mahjong engine and bot tests</h1>
+  <p>Checks the JavaScript engine, scorer and bots against fixtures exported from the Python simulator. Open this file directly in a browser; no server needed. The bot checks take about half a minute.</p>
+  <div id="summary">Running…</div>
+  <table>
+    <thead><tr><th>Result</th><th>Passed</th><th>Suite</th><th>Time</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <h2>Play a match with bots</h2>
+  <p>Pick a bot and a difficulty for each seat. Difficulty is the noise setting: 0 is the exact simulator bot; 1–3 add judgement noise (σ 0.15, 0.25, 0.30) and pass up about 3% of profitable claims. Wins are never declined.</p>
+  <div class="seats" id="seats"></div>
+  <div class="row">
+    <select id="mode"><option value="quick">Quick round (one hand)</option><option value="wind_round">One wind round</option><option value="full">Full game</option></select>
+    <button id="play">Play</button>
+    <span id="progress"></span>
+  </div>
+  <pre id="demoOut">Results appear here.</pre>
+
+  <h2>Wall-game smoke test</h2>
+  <p>Four bots of one type, fresh walls, difficulty 0. Bands from the simulator: standard 18–22% wall games, EV 22–25%. About 7 hands a second.</p>
+  <div class="row">
+    <select id="tieType"><option value="standard">Standard</option><option value="ev">EV</option><option value="gambler">Gambler</option></select>
+    <select id="tieN"><option>100</option><option selected>300</option><option>1000</option></select>
+    <button id="tieGo">Run</button>
+    <span id="tieOut"></span>
+  </div>
+</main>
+<script src="engine/hkmj-engine.js"></script>
+<script src="data/correction-tables.js"></script>
+<script src="engine/hkmj-bots.js"></script>
+<script src="fixtures/rules.js"></script>
+<script src="fixtures/parity-fixtures.js"></script>
+<script src="fixtures/bot-fixtures.js"></script>
+<script src="tests/parity-suite.js"></script>
+<script src="tests/bot-suite.js"></script>
+<script>
+  (function () {
+    var rows = document.getElementById('rows');
+    function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+    function addRow(r) {
+      var ok = r.pass === r.total, tr = document.createElement('tr');
+      tr.innerHTML = '<td class="' + (ok ? 'ok">PASS' : 'bad">FAIL') + '</td><td class="n">' + r.pass + ' / ' + r.total +
+        '</td><td>' + esc(r.name) + (r.failures.length ? '<pre>' + esc(r.failures.join('\n')) + '</pre>' : '') +
+        '</td><td class="n">' + r.ms + ' ms</td>';
+      rows.appendChild(tr);
+    }
+    setTimeout(function () {
+      var results = HKMJ_PARITY.runParity(HKMJ, HKMJ_RULES, HKMJ_FIXTURES, addRow);
+      setTimeout(function () {
+        results = results.concat(HKMJ_BOT_PARITY.runBotParity(HKMJ, HKMJ_BOTS, HKMJ_RULES, window.HKMJ_BOT_FIXTURES || null, addRow));
+        var failed = results.filter(function (r) { return r.pass !== r.total; }).length;
+        var sum = document.getElementById('summary');
+        sum.textContent = failed ? failed + ' suite(s) failed' : 'All ' + results.length + ' parity suites passed';
+        sum.className = failed ? 'bad' : 'ok';
+        document.title = (failed ? 'FAIL' : 'PASS') + ' · HK Mahjong engine and bot tests';
+      }, 20);
+    }, 20);
+
+    // ---- seat pickers
+    var TYPES = [['ev', 'EV'], ['standard', 'Standard'], ['gambler', 'Gambler'], ['random', 'Random']];
+    var seats = document.getElementById('seats');
+    for (var i = 0; i < 4; i++) {
+      var d = document.createElement('div');
+      d.className = 'seat';
+      d.innerHTML = '<b>Player ' + i + (i === 0 ? ' (deals first)' : '') + '</b>' +
+        '<select class="ty">' + TYPES.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select> ' +
+        '<select class="df">' + HKMJ_BOTS.DIFFICULTY.map(function (x) {
+          return '<option value="' + x.level + '"' + (x.level === HKMJ_BOTS.DEFAULT_DIFFICULTY ? ' selected' : '') + '>' + x.level + ' ' + x.name + '</option>';
+        }).join('') + '</select>';
+      seats.appendChild(d);
+    }
+
+    function answer(bot, game, req) {
+      switch (req.type) {
+        case 'discard': return bot.decideDiscard(game, req.seat);
+        case 'call': return bot.decideCall(game, req.seat, req.tile, req.options);
+        case 'kong': return bot.decideKong(game, req.seat, req.options);
+        case 'win': return bot.decideWin(game, req.seat, req.score);
+      }
+    }
+    var NAMES = {};
+    TYPES.forEach(function (t) { NAMES[t[0]] = t[1]; });
+
+    document.getElementById('play').onclick = function () {
+      var btn = this, mode = document.getElementById('mode').value;
+      var specs = Array.prototype.map.call(seats.children, function (s) {
+        return { type: s.querySelector('.ty').value, difficulty: +s.querySelector('.df').value };
+      });
+      var m = new HKMJ.Match({ rules: HKMJ_RULES, mode: mode, seed: 'demo-' + Date.now(), checkInvariants: true, players: specs });
+      var gen = m.steps(), it = gen.next(), out = document.getElementById('demoOut'), prog = document.getElementById('progress');
+      var label = specs.map(function (s, i) { return 'P' + i + ' ' + NAMES[s.type] + (s.type === 'random' ? '' : ' d' + s.difficulty); }).join(', ');
+      var lines = [label, ''];
+      btn.disabled = true;
+      out.textContent = label;
+      function step() {
+        var n = m.hands.length;
+        while (!it.done && m.hands.length === n) it = gen.next(answer(m.bots[it.value.player], m.game, it.value));
+        if (m.hands.length > n) {
+          var h = m.hands[m.hands.length - 1];
+          lines.push('hand ' + (h.hand + 1) + ' ' + h.prevailing + ' round, dealer P' + h.dealer + ': ' +
+            (h.outcome === 'win' ? 'P' + h.winner + ' wins ' + h.fan + ' fan ' + (h.selfDraw ? 'by self-draw' : 'off P' + h.loser) +
+              ' ' + JSON.stringify(h.items) : 'wall game') + '   net ' + JSON.stringify(h.net));
+          out.textContent = lines.join('\n');
+          out.scrollTop = out.scrollHeight;
+          prog.textContent = m.hands.length + ' hand(s)';
+        }
+        if (it.done) {
+          var s = it.value;
+          lines.push('', 'Final scores ' + JSON.stringify(s.scores) + ' after ' + s.hands + ' hand(s), ended by ' + s.endedBy);
+          lines.push('Bot stats: ' + m.bots.map(function (b, i) { return 'P' + i + ' ' + JSON.stringify(b.stats ? b.stats() : { type: 'random' }); }).join('\n           '));
+          out.textContent = lines.join('\n');
+          btn.disabled = false;
+          return;
+        }
+        setTimeout(step, 0);
+      }
+      setTimeout(step, 0);
+    };
+
+    document.getElementById('tieGo').onclick = function () {
+      var btn = this, type = document.getElementById('tieType').value, n = +document.getElementById('tieN').value;
+      var res = document.getElementById('tieOut'), done = 0, walls = 0, wins = 0, pts = 0, t0 = Date.now(), tag = 'page-' + Date.now() + '-';
+      btn.disabled = true;
+      function chunk() {
+        var r = HKMJ_BOT_PARITY.tieRate(HKMJ, HKMJ_RULES, type, 10, 0, tag + done + '-');
+        walls += Math.round(r.tieRate * 10);
+        var w = 10 - Math.round(r.tieRate * 10);
+        wins += w; pts += r.pointsPerWin * w; done += 10;
+        res.textContent = done + '/' + n + ' hands: ' + (100 * walls / done).toFixed(1) + '% wall games, ' +
+          (wins ? (pts / wins).toFixed(1) : '0') + ' points per win (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)';
+        if (done < n) setTimeout(chunk, 0); else btn.disabled = false;
+      }
+      setTimeout(chunk, 0);
+    };
+  })();
+</script>
+</body>
+</html>

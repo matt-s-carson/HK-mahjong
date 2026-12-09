@@ -1,0 +1,2590 @@
+{
+ "note": "Positions rebuilt from the user's coach screenshots (2026-12-04). Discards were read off the screenshots and may be off by a tile here and there; the 2 Bamboo count in hands 2 and 3 was set to one live copy, which reproduces the coach numbers the screenshots show. Tiles: 0-8 Characters, 9-17 Dots, 18-26 Bamboo, 27-33 E S W N Red Green White; flowers 34-41. Hands 8-11 added 2026-12-07; they also carry the dealer and the other players' flowers, so app/tools/replay-screenshot.js can play them out.",
+ "positions": [
+  {
+   "id": "hand1",
+   "label": "7 Dots vs 8 Dots",
+   "seat": 3,
+   "prevailing": 27,
+   "live": 72,
+   "flowers": [
+    41
+   ],
+   "hand": [
+    1,
+    4,
+    10,
+    11,
+    11,
+    13,
+    13,
+    15,
+    16,
+    18,
+    19,
+    19,
+    23,
+    25
+   ],
+   "discards": {
+    "0": [
+     24
+    ],
+    "1": [
+     32
+    ],
+    "2": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "hand2",
+   "label": "dead Red vs a White pung",
+   "seat": 2,
+   "prevailing": 27,
+   "live": 28,
+   "flowers": [
+    36,
+    37
+   ],
+   "hand": [
+    18,
+    20,
+    23,
+    31,
+    33,
+    33,
+    33,
+    0
+   ],
+   "melds": {
+    "0": [
+     [
+      "chow",
+      9,
+      false
+     ],
+     [
+      "chow",
+      10,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      18,
+      false
+     ],
+     [
+      "kong",
+      25,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      3,
+      false
+     ],
+     [
+      "chow",
+      1,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     19,
+     24,
+     26,
+     13,
+     3,
+     24,
+     7,
+     8,
+     31,
+     30,
+     31,
+     5,
+     28
+    ],
+    "1": [
+     24,
+     14,
+     23,
+     17,
+     18,
+     21,
+     29,
+     0,
+     14,
+     26
+    ],
+    "2": [
+     6,
+     0,
+     10,
+     14,
+     27,
+     8,
+     6,
+     13,
+     29,
+     6
+    ],
+    "3": [
+     24,
+     30,
+     29,
+     16,
+     19,
+     16,
+     21,
+     16,
+     32
+    ]
+   }
+  },
+  {
+   "id": "hand3",
+   "label": "ready hand, 8 tiles left",
+   "seat": 2,
+   "prevailing": 27,
+   "live": 8,
+   "flowers": [
+    34,
+    36,
+    37,
+    40
+   ],
+   "hand": [
+    18,
+    20,
+    22,
+    22,
+    33,
+    33,
+    33,
+    7
+   ],
+   "melds": {
+    "0": [
+     [
+      "chow",
+      9,
+      false
+     ],
+     [
+      "chow",
+      10,
+      false
+     ],
+     [
+      "chow",
+      15,
+      false
+     ]
+    ],
+    "1": [
+     [
+      "chow",
+      9,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      18,
+      false
+     ],
+     [
+      "kong",
+      25,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      3,
+      false
+     ],
+     [
+      "chow",
+      1,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     19,
+     24,
+     26,
+     13,
+     3,
+     24,
+     7,
+     8,
+     31,
+     30,
+     31,
+     5,
+     28,
+     6,
+     27,
+     18,
+     2
+    ],
+    "1": [
+     24,
+     14,
+     23,
+     17,
+     18,
+     21,
+     29,
+     0,
+     14,
+     26,
+     15,
+     8,
+     28,
+     2,
+     4
+    ],
+    "2": [
+     6,
+     0,
+     10,
+     14,
+     27,
+     8,
+     6,
+     13,
+     29,
+     6,
+     0,
+     2,
+     0,
+     31,
+     26
+    ],
+    "3": [
+     24,
+     30,
+     29,
+     16,
+     19,
+     16,
+     21,
+     16,
+     32,
+     14,
+     26,
+     1,
+     30
+    ]
+   }
+  },
+  {
+   "id": "hand4",
+   "label": "5 Dots drawn",
+   "seat": 2,
+   "prevailing": 27,
+   "live": 32,
+   "flowers": [],
+   "hand": [
+    4,
+    4,
+    4,
+    13,
+    13,
+    15,
+    16,
+    16,
+    18,
+    19,
+    20,
+    23,
+    25,
+    26
+   ],
+   "melds": {
+    "0": [
+     [
+      "pung",
+      31,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      6,
+      false
+     ],
+     [
+      "chow",
+      2,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     6,
+     3,
+     21,
+     23,
+     2,
+     9,
+     0,
+     10,
+     1,
+     24,
+     33,
+     15
+    ],
+    "1": [
+     19,
+     2,
+     7,
+     23,
+     26,
+     6,
+     7,
+     2,
+     0,
+     28,
+     7,
+     19
+    ],
+    "2": [
+     28,
+     18,
+     0,
+     0,
+     11,
+     1,
+     19,
+     1
+    ],
+    "3": [
+     8,
+     21,
+     24,
+     18,
+     30,
+     28,
+     24,
+     26,
+     11
+    ]
+   }
+  },
+  {
+   "id": "hand5",
+   "label": "dead North",
+   "seat": 2,
+   "prevailing": 27,
+   "live": 71,
+   "flowers": [],
+   "hand": [
+    0,
+    0,
+    9,
+    14,
+    15,
+    15,
+    18,
+    22,
+    24,
+    28,
+    29,
+    30,
+    31,
+    1
+   ],
+   "melds": {
+    "0": [
+     [
+      "pung",
+      30,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     26,
+     4
+    ],
+    "1": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "hand6",
+   "label": "chow 2-3-4 Characters off Left's 4 Characters",
+   "seat": 2,
+   "prevailing": 27,
+   "live": 54,
+   "flowers": [],
+   "hand": [
+    0,
+    1,
+    2,
+    9,
+    15,
+    21,
+    22,
+    29,
+    29,
+    31
+   ],
+   "melds": {
+    "0": [
+     [
+      "pung",
+      30,
+      false
+     ]
+    ],
+    "1": [
+     [
+      "chow",
+      19,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      14,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     26,
+     4,
+     5,
+     19,
+     4,
+     18
+    ],
+    "1": [
+     12,
+     33,
+     5,
+     33
+    ],
+    "2": [
+     30,
+     0,
+     18,
+     28,
+     24
+    ],
+    "3": [
+     28,
+     5,
+     15,
+     27,
+     1
+    ]
+   },
+   "claim": {
+    "tile": 3,
+    "options": [
+     [
+      "chow",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "hand7",
+   "label": "chow 1-2-3 Characters off Left's 1 Characters, already held concealed",
+   "seat": 2,
+   "prevailing": 27,
+   "live": 47,
+   "flowers": [],
+   "hand": [
+    0,
+    1,
+    2,
+    9,
+    15,
+    21,
+    27,
+    29,
+    29,
+    31
+   ],
+   "melds": {
+    "0": [
+     [
+      "pung",
+      30,
+      false
+     ],
+     [
+      "chow",
+      9,
+      false
+     ]
+    ],
+    "1": [
+     [
+      "chow",
+      19,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      14,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      20,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     26,
+     4,
+     5,
+     19,
+     4,
+     18,
+     2,
+     20
+    ],
+    "1": [
+     12,
+     33,
+     5,
+     33,
+     3,
+     9
+    ],
+    "2": [
+     30,
+     0,
+     18,
+     28,
+     24,
+     7
+    ],
+    "3": [
+     28,
+     5,
+     15,
+     27,
+     1,
+     8
+    ]
+   },
+   "claim": {
+    "tile": 0,
+    "options": [
+     [
+      "chow",
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "hand8",
+   "label": "near-dead East vs a stray Dot (Characters half flush)",
+   "seat": 3,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 39,
+   "flowers": [
+    38,
+    41
+   ],
+   "otherFlowers": {
+    "0": [
+     34,
+     35
+    ],
+    "1": [
+     36,
+     39,
+     40
+    ]
+   },
+   "hand": [
+    0,
+    2,
+    2,
+    2,
+    4,
+    7,
+    11,
+    12,
+    27,
+    32,
+    8
+   ],
+   "melds": {
+    "2": [
+     [
+      "chow",
+      9,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "pung",
+      1,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     18,
+     18,
+     14,
+     17,
+     17,
+     30,
+     29,
+     27
+    ],
+    "1": [
+     21,
+     19,
+     13,
+     24,
+     24,
+     22,
+     18
+    ],
+    "2": [
+     32,
+     31,
+     21,
+     23,
+     24,
+     27,
+     5,
+     6
+    ],
+    "3": [
+     14,
+     26,
+     33,
+     28,
+     18,
+     20,
+     9,
+     20
+    ]
+   }
+  },
+  {
+   "id": "hand9",
+   "label": "early hand with a 5 Dots pair (Pearl Dragon long shot)",
+   "seat": 2,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 68,
+   "flowers": [
+    34
+   ],
+   "otherFlowers": {
+    "0": [
+     36,
+     38,
+     40
+    ],
+    "1": [
+     35,
+     37
+    ],
+    "3": [
+     39
+    ]
+   },
+   "hand": [
+    0,
+    5,
+    12,
+    13,
+    13,
+    15,
+    19,
+    23,
+    25,
+    27,
+    28,
+    31,
+    33,
+    25
+   ],
+   "discards": {
+    "0": [
+     21
+    ],
+    "1": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "hand10",
+   "label": "same hand after claiming 3-4-5 Dots",
+   "seat": 2,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 60,
+   "flowers": [
+    34
+   ],
+   "otherFlowers": {
+    "0": [
+     36,
+     38,
+     40
+    ],
+    "1": [
+     35,
+     37
+    ],
+    "3": [
+     39,
+     41
+    ]
+   },
+   "hand": [
+    5,
+    13,
+    15,
+    19,
+    23,
+    25,
+    25,
+    27,
+    29,
+    31,
+    33
+   ],
+   "melds": {
+    "2": [
+     [
+      "chow",
+      11,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     21,
+     0,
+     17
+    ],
+    "1": [
+     10,
+     16
+    ],
+    "2": [
+     28,
+     0
+    ],
+    "3": [
+     22,
+     30
+    ]
+   }
+  },
+  {
+   "id": "hand11",
+   "label": "same hand, drew the 6 Dots for 5-6-7 Dots",
+   "seat": 2,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 43,
+   "flowers": [
+    34
+   ],
+   "otherFlowers": {
+    "0": [
+     36,
+     38,
+     40
+    ],
+    "1": [
+     35,
+     37
+    ],
+    "3": [
+     39,
+     41
+    ]
+   },
+   "hand": [
+    13,
+    15,
+    18,
+    19,
+    25,
+    25,
+    27,
+    29,
+    31,
+    33,
+    14
+   ],
+   "melds": {
+    "2": [
+     [
+      "chow",
+      11,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "pung",
+      9,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     21,
+     0,
+     17,
+     17,
+     10,
+     3,
+     11
+    ],
+    "1": [
+     10,
+     16,
+     10,
+     9,
+     23,
+     25
+    ],
+    "2": [
+     28,
+     0,
+     5,
+     6,
+     0,
+     23
+    ],
+    "3": [
+     22,
+     30,
+     26,
+     17,
+     21,
+     1,
+     33
+    ]
+   }
+  },
+  {
+   "id": "hand12",
+   "label": "three loose Characters in a Dots-heavy hand",
+   "seat": 1,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 72,
+   "flowers": [
+    35,
+    38
+   ],
+   "otherFlowers": {
+    "0": [
+     39
+    ],
+    "2": [
+     40
+    ]
+   },
+   "hand": [
+    3,
+    6,
+    7,
+    9,
+    10,
+    13,
+    15,
+    17,
+    19,
+    23,
+    23,
+    25,
+    30,
+    12
+   ],
+   "discards": {
+    "0": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "hand13",
+   "label": "North vs Red as the spare honour",
+   "seat": 0,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 56,
+   "flowers": [
+    37
+   ],
+   "otherFlowers": {
+    "1": [
+     35,
+     39
+    ],
+    "3": [
+     34,
+     41
+    ]
+   },
+   "hand": [
+    14,
+    20,
+    21,
+    25,
+    31,
+    32,
+    33,
+    30
+   ],
+   "melds": {
+    "0": [
+     [
+      "chow",
+      19,
+      false
+     ],
+     [
+      "pung",
+      23,
+      false
+     ]
+    ],
+    "1": [
+     [
+      "pung",
+      0,
+      false
+     ],
+     [
+      "pung",
+      13,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      19,
+      false
+     ],
+     [
+      "chow",
+      24,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      5,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     6,
+     4,
+     2,
+     10
+    ],
+    "1": [
+     22,
+     15,
+     4,
+     31
+    ],
+    "2": [
+     4,
+     4,
+     9,
+     9
+    ],
+    "3": [
+     24,
+     24,
+     17,
+     12
+    ]
+   }
+  },
+  {
+   "id": "hand14",
+   "label": "spare Green vs spare White in a Bamboo hand",
+   "seat": 0,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 39,
+   "flowers": [
+    37
+   ],
+   "otherFlowers": {
+    "1": [
+     35,
+     39
+    ],
+    "3": [
+     34,
+     40,
+     41
+    ]
+   },
+   "hand": [
+    23,
+    25,
+    32,
+    33,
+    26
+   ],
+   "melds": {
+    "0": [
+     [
+      "chow",
+      19,
+      false
+     ],
+     [
+      "pung",
+      23,
+      false
+     ],
+     [
+      "chow",
+      20,
+      false
+     ]
+    ],
+    "1": [
+     [
+      "pung",
+      0,
+      false
+     ],
+     [
+      "pung",
+      13,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      19,
+      false
+     ],
+     [
+      "chow",
+      24,
+      false
+     ],
+     [
+      "pung",
+      28,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      5,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     6,
+     4,
+     2,
+     11,
+     15,
+     30,
+     11,
+     31
+    ],
+    "1": [
+     22,
+     15,
+     4,
+     31,
+     29,
+     32,
+     17,
+     10
+    ],
+    "2": [
+     4,
+     4,
+     9,
+     9,
+     14,
+     14,
+     3,
+     11,
+     31
+    ],
+    "3": [
+     24,
+     24,
+     17,
+     12,
+     17,
+     21,
+     15
+    ]
+   }
+  },
+  {
+   "id": "hand15",
+   "label": "chow 2-3-4 Dots toward a Dots flush",
+   "seat": 3,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 52,
+   "flowers": [
+    35
+   ],
+   "otherFlowers": {
+    "1": [
+     34,
+     37,
+     41
+    ]
+   },
+   "hand": [
+    11,
+    12,
+    18,
+    19,
+    23,
+    24,
+    28
+   ],
+   "melds": {
+    "0": [
+     [
+      "pung",
+      2,
+      false
+     ]
+    ],
+    "1": [
+     [
+      "pung",
+      4,
+      false
+     ],
+     [
+      "pung",
+      17,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      9,
+      false
+     ],
+     [
+      "chow",
+      10,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     0,
+     24,
+     13,
+     26,
+     14,
+     9
+    ],
+    "1": [
+     26,
+     32,
+     5,
+     30,
+     12,
+     18,
+     14,
+     19
+    ],
+    "2": [
+     29,
+     0,
+     14
+    ],
+    "3": [
+     6,
+     7,
+     8,
+     29
+    ]
+   },
+   "claim": {
+    "tile": 10,
+    "options": [
+     [
+      "chow",
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "hand16",
+   "label": "ready on 6C/5D after dropping 7 Bamboo, but no win reaches 3 fan",
+   "seat": 3,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 28,
+   "flowers": [
+    36
+   ],
+   "otherFlowers": {
+    "0": [
+     34
+    ],
+    "1": [
+     35,
+     40,
+     41
+    ],
+    "2": [
+     37
+    ]
+   },
+   "hand": [
+    2,
+    3,
+    4,
+    5,
+    5,
+    10,
+    10,
+    10,
+    13,
+    13,
+    19,
+    20,
+    24,
+    21
+   ],
+   "melds": {
+    "2": [
+     [
+      "pung",
+      9,
+      false
+     ],
+     [
+      "kong",
+      29,
+      false
+     ],
+     [
+      "chow",
+      14,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     1,
+     14,
+     18,
+     4,
+     17,
+     15,
+     27,
+     21,
+     33,
+     14
+    ],
+    "1": [
+     24,
+     16,
+     16,
+     11,
+     7,
+     27,
+     28,
+     33,
+     30
+    ],
+    "2": [
+     6,
+     26,
+     8,
+     25,
+     7,
+     19,
+     26,
+     2,
+     3,
+     27,
+     30,
+     14
+    ],
+    "3": [
+     5,
+     33,
+     17,
+     31,
+     30,
+     19,
+     9,
+     11,
+     26,
+     8,
+     27
+    ]
+   }
+  },
+  {
+   "id": "hand17",
+   "seat": 3,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 16,
+   "flowers": [
+    36
+   ],
+   "otherFlowers": {
+    "0": [
+     34
+    ],
+    "1": [
+     35,
+     40,
+     41,
+     39
+    ],
+    "2": [
+     37,
+     38
+    ]
+   },
+   "hand": [
+    2,
+    3,
+    4,
+    5,
+    5,
+    13,
+    13,
+    19,
+    20,
+    21
+   ],
+   "melds": {
+    "2": [
+     [
+      "pung",
+      9,
+      false
+     ],
+     [
+      "kong",
+      29,
+      false
+     ],
+     [
+      "chow",
+      14,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "kong",
+      10,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     1,
+     14,
+     18,
+     4,
+     17,
+     15,
+     27,
+     21,
+     33,
+     14,
+     15,
+     26,
+     25
+    ],
+    "1": [
+     24,
+     16,
+     16,
+     11,
+     7,
+     27,
+     28,
+     33,
+     30,
+     18,
+     17
+    ],
+    "2": [
+     6,
+     26,
+     8,
+     25,
+     7,
+     19,
+     26,
+     2,
+     3,
+     27,
+     30,
+     14,
+     17
+    ],
+    "3": [
+     5,
+     33,
+     17,
+     31,
+     30,
+     19,
+     9,
+     11,
+     26,
+     8,
+     27,
+     24,
+     31,
+     0
+    ]
+   },
+   "claim": {
+    "tile": 22,
+    "options": [
+     [
+      "chow",
+      20
+     ]
+    ]
+   },
+   "label": "same hand, 2 Dots kong exposed: Left discards 5 Bamboo, chow 3-4-5 Bamboo gains nothing"
+  },
+  {
+   "id": "hand18",
+   "label": "ready on a 9 Characters single for 1-2 fan, seat flower unseen, vs breaking 2-3-4 Bamboo",
+   "seat": 2,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 32,
+   "flowers": [
+    35,
+    41
+   ],
+   "otherFlowers": {
+    "1": [
+     40
+    ],
+    "3": [
+     38,
+     39
+    ]
+   },
+   "hand": [
+    1,
+    8,
+    19,
+    20,
+    21
+   ],
+   "melds": {
+    "1": [
+     [
+      "pung",
+      27,
+      false
+     ],
+     [
+      "pung",
+      29,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      3,
+      false
+     ],
+     [
+      "pung",
+      31,
+      false
+     ],
+     [
+      "pung",
+      13,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "kong",
+      9,
+      false
+     ],
+     [
+      "pung",
+      10,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     32,
+     28,
+     30,
+     15,
+     26,
+     11,
+     11,
+     11,
+     0
+    ],
+    "1": [
+     12,
+     15,
+     8,
+     15,
+     11,
+     14,
+     5,
+     6,
+     2,
+     1
+    ],
+    "2": [
+     19,
+     14,
+     25,
+     21,
+     22,
+     32,
+     33,
+     26,
+     4
+    ],
+    "3": [
+     7,
+     3,
+     5,
+     0,
+     5,
+     30,
+     6,
+     33,
+     28,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "hand19",
+   "label": "dead Green (two out) vs live East, West and Red",
+   "seat": 2,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 39,
+   "flowers": [
+    37
+   ],
+   "otherFlowers": {
+    "0": [
+     38
+    ],
+    "1": [
+     36,
+     40,
+     41
+    ],
+    "3": [
+     34
+    ]
+   },
+   "hand": [
+    0,
+    4,
+    6,
+    7,
+    8,
+    8,
+    27,
+    29,
+    31,
+    32,
+    20
+   ],
+   "melds": {
+    "1": [
+     [
+      "chow",
+      15,
+      false
+     ],
+     [
+      "chow",
+      14,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      4,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      18,
+      false
+     ],
+     [
+      "chow",
+      22,
+      false
+     ],
+     [
+      "chow",
+      24,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     19,
+     5,
+     18,
+     25,
+     0,
+     6,
+     20,
+     32
+    ],
+    "1": [
+     26,
+     30,
+     18,
+     25,
+     1,
+     3,
+     4,
+     32,
+     16
+    ],
+    "2": [
+     11,
+     26,
+     21,
+     14,
+     20,
+     17
+    ],
+    "3": [
+     5,
+     0,
+     9,
+     6,
+     13,
+     17,
+     27,
+     29,
+     28
+    ]
+   }
+  },
+  {
+   "id": "hand20",
+   "label": "Left discards 7 Characters; chow 5-6-7 Characters swaps a complete 4-5-6",
+   "seat": 1,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 52,
+   "flowers": [],
+   "otherFlowers": {
+    "0": [
+     34,
+     37
+    ],
+    "2": [
+     35,
+     36,
+     40,
+     41
+    ]
+   },
+   "hand": [
+    3,
+    4,
+    5,
+    18,
+    19,
+    26,
+    27
+   ],
+   "melds": {
+    "1": [
+     [
+      "pung",
+      29,
+      false
+     ],
+     [
+      "pung",
+      2,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      9,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "pung",
+      28,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     8,
+     22,
+     0,
+     17
+    ],
+    "1": [
+     17,
+     23,
+     30,
+     26,
+     25
+    ],
+    "2": [
+     4,
+     8,
+     24,
+     30,
+     17
+    ],
+    "3": [
+     10,
+     5,
+     23,
+     25,
+     21
+    ]
+   },
+   "claim": {
+    "tile": 6,
+    "options": [
+     [
+      "chow",
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "hand21",
+   "label": "early Bamboo hand: 50% shown for dropping 5 Characters or Green",
+   "seat": 3,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 65,
+   "flowers": [
+    34,
+    41
+   ],
+   "otherFlowers": {
+    "2": [
+     39
+    ]
+   },
+   "hand": [
+    4,
+    4,
+    19,
+    22,
+    22,
+    23,
+    23,
+    32
+   ],
+   "melds": {
+    "1": [
+     [
+      "pung",
+      31,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "pung",
+      26,
+      false
+     ],
+     [
+      "chow",
+      18,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     6,
+     20
+    ],
+    "1": [
+     21,
+     14,
+     13
+    ],
+    "2": [
+     30,
+     25
+    ],
+    "3": [
+     2,
+     25
+    ]
+   }
+  },
+  {
+   "id": "hand22",
+   "label": "West seat, West and Green pungs: coach drops a 1 Bamboo from the 1-1 pair",
+   "seat": 2,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 29,
+   "flowers": [
+    35,
+    37
+   ],
+   "otherFlowers": {
+    "1": [
+     36,
+     41
+    ],
+    "3": [
+     38,
+     40
+    ]
+   },
+   "hand": [
+    3,
+    3,
+    18,
+    18,
+    19,
+    20,
+    20,
+    29,
+    29,
+    29,
+    32,
+    32,
+    32,
+    24
+   ],
+   "melds": {
+    "0": [
+     [
+      "kong",
+      33,
+      false
+     ],
+     [
+      "pung",
+      25,
+      false
+     ],
+     [
+      "pung",
+      23,
+      false
+     ],
+     [
+      "chow",
+      23,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      11,
+      false
+     ],
+     [
+      "pung",
+      27,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     14,
+     1,
+     7,
+     5,
+     8,
+     1,
+     14,
+     17,
+     28,
+     0,
+     31,
+     19,
+     2
+    ],
+    "1": [
+     6,
+     22,
+     24,
+     28,
+     2,
+     28,
+     5,
+     30,
+     28,
+     4,
+     31
+    ],
+    "2": [
+     15,
+     31,
+     31,
+     16,
+     27,
+     17,
+     0,
+     8
+    ],
+    "3": [
+     0,
+     8,
+     22,
+     17,
+     1,
+     7,
+     19,
+     8,
+     5
+    ]
+   }
+  },
+  {
+   "id": "hand23",
+   "label": "South seat, White pung: Left's 3 Bamboo would only rebuild the 1-2-3 Bamboo already held",
+   "seat": 1,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 59,
+   "flowers": [
+    37
+   ],
+   "hand": [
+    13,
+    14,
+    15,
+    16,
+    18,
+    19,
+    20,
+    24,
+    26,
+    28
+   ],
+   "melds": {
+    "1": [
+     [
+      "pung",
+      33,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "chow",
+      15,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     19,
+     3,
+     0
+    ],
+    "1": [
+     3,
+     0,
+     0,
+     10
+    ],
+    "2": [
+     15,
+     20
+    ],
+    "3": [
+     24,
+     18,
+     4
+    ]
+   },
+   "claim": {
+    "from": 0,
+    "tile": 20,
+    "options": [
+     [
+      "chow",
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "hand24",
+   "label": "North seat, first discard: 26% for nearly every tile, breaking the 7 Dots pung included",
+   "seat": 3,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 68,
+   "flowers": [
+    38
+   ],
+   "otherFlowers": {
+    "0": [
+     36
+    ],
+    "1": [
+     34,
+     35,
+     39
+    ]
+   },
+   "hand": [
+    3,
+    4,
+    5,
+    6,
+    9,
+    9,
+    12,
+    13,
+    14,
+    15,
+    15,
+    27,
+    31,
+    15
+   ],
+   "melds": {
+    "0": [
+     [
+      "pung",
+      29,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     8,
+     26
+    ],
+    "1": [
+     23
+    ],
+    "2": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "hand25",
+   "label": "West seat, two Dots chows out: dropping White shows 35%, dropping Green 19%",
+   "seat": 2,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 55,
+   "flowers": [],
+   "otherFlowers": {
+    "1": [
+     39
+    ],
+    "3": [
+     34,
+     36
+    ]
+   },
+   "hand": [
+    10,
+    12,
+    15,
+    17,
+    27,
+    27,
+    33,
+    32
+   ],
+   "melds": {
+    "0": [
+     [
+      "kong",
+      25,
+      false
+     ]
+    ],
+    "1": [
+     [
+      "pung",
+      18,
+      false
+     ],
+     [
+      "pung",
+      29,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "chow",
+      13,
+      false
+     ],
+     [
+      "chow",
+      10,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     19,
+     16,
+     2,
+     28,
+     11
+    ],
+    "1": [
+     5,
+     9,
+     17,
+     0,
+     12
+    ],
+    "2": [
+     8,
+     21,
+     21,
+     28,
+     30
+    ],
+    "3": [
+     26,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "hand26",
+   "label": "West seat, North pung out, White pung in hand: Across discards the 4th White; the coach passes the kong",
+   "seat": 2,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 33,
+   "flowers": [],
+   "otherFlowers": {
+    "0": [
+     34,
+     35,
+     41
+    ],
+    "3": [
+     37,
+     38,
+     40
+    ]
+   },
+   "hand": [
+    5,
+    5,
+    7,
+    7,
+    27,
+    27,
+    32,
+    33,
+    33,
+    33
+   ],
+   "melds": {
+    "1": [
+     [
+      "chow",
+      6,
+      false
+     ],
+     [
+      "chow",
+      24,
+      false
+     ],
+     [
+      "chow",
+      4,
+      false
+     ]
+    ],
+    "2": [
+     [
+      "pung",
+      30,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "pung",
+      18,
+      false
+     ],
+     [
+      "chow",
+      19,
+      false
+     ],
+     [
+      "chow",
+      23,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     16,
+     21,
+     29,
+     0,
+     19,
+     0,
+     32
+    ],
+    "1": [
+     9,
+     0,
+     19,
+     14,
+     15,
+     24,
+     20,
+     10,
+     23,
+     30
+    ],
+    "2": [
+     28
+    ],
+    "3": [
+     1,
+     16,
+     6,
+     11,
+     8,
+     6,
+     2,
+     27,
+     31,
+     31,
+     32,
+     32
+    ]
+   },
+   "claim": {
+    "from": 0,
+    "tile": 33,
+    "options": [
+     "pung",
+     "kong"
+    ]
+   }
+  },
+  {
+   "id": "hand27",
+   "label": "South seat, last turn: the note under East said 'tiles gone' (meaning the Red wait left after throwing East); one East was still unseen",
+   "seat": 1,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 4,
+   "flowers": [
+    34,
+    37
+   ],
+   "otherFlowers": {
+    "0": [
+     36,
+     41
+    ],
+    "2": [
+     39,
+     40
+    ],
+    "3": [
+     38
+    ]
+   },
+   "hand": [
+    23,
+    24,
+    24,
+    25,
+    25,
+    26,
+    31,
+    27
+   ],
+   "melds": {
+    "0": [
+     [
+      "kong",
+      3,
+      false
+     ]
+    ],
+    "1": [
+     [
+      "chow",
+      19,
+      false
+     ],
+     [
+      "pung",
+      33,
+      false
+     ]
+    ],
+    "3": [
+     [
+      "pung",
+      20,
+      false
+     ],
+     [
+      "chow",
+      21,
+      false
+     ],
+     [
+      "chow",
+      23,
+      false
+     ],
+     [
+      "pung",
+      19,
+      false
+     ]
+    ]
+   },
+   "discards": {
+    "0": [
+     22,
+     32,
+     14,
+     16,
+     10,
+     9,
+     9,
+     29,
+     30,
+     26,
+     27,
+     10,
+     30,
+     11,
+     16,
+     31,
+     1
+    ],
+    "1": [
+     4,
+     12,
+     17,
+     4,
+     9,
+     17,
+     28,
+     0,
+     13,
+     32,
+     5,
+     18,
+     10,
+     31
+    ],
+    "2": [
+     18,
+     21,
+     7,
+     4,
+     24,
+     6,
+     6,
+     26,
+     25,
+     4,
+     1,
+     28,
+     5,
+     31,
+     33,
+     32
+    ],
+    "3": [
+     14,
+     1,
+     2,
+     8,
+     7,
+     28,
+     16,
+     7,
+     29,
+     12,
+     29,
+     30,
+     30,
+     14,
+     13,
+     11,
+     32,
+     26,
+     21,
+     15
+    ]
+   },
+   "note": "Right's Dots sets left out (not read reliably); they do not touch the waits."
+  },
+  {
+   "id": "hand28",
+   "label": "North seat, Dots pungs 4, 1, 2 exposed; dropping White leaves an all-Dots hand ready on 3 Dots, labelled Half flush",
+   "seat": 3,
+   "dealer": 0,
+   "prevailing": 27,
+   "live": 30,
+   "flowers": [],
+   "hand": [
+    11,
+    15,
+    16,
+    17,
+    33
+   ],
+   "melds": {
+    "3": [
+     [
+      "pung",
+      12,
+      false
+     ],
+     [
+      "pung",
+      9,
+      false
+     ],
+     [
+      "pung",
+      10,
+      false
+     ]
+    ]
+   },
+   "discards": {},
+   "note": "Only the player's own tiles were in the screenshot."
+  }
+ ]
+}

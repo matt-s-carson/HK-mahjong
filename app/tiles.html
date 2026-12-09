@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HK Mahjong: tile set</title>
+<style>
+  body { margin: 0; padding: 18px 22px; background: radial-gradient(ellipse at center, #1f5b47 0%, #184a3a 100%); color: #f3f1e8; font: 15px/1.4 system-ui, sans-serif; min-height: 100vh; box-sizing: border-box; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 14px; color: #b9c9bf; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: #b9c9bf; margin: 10px 0 6px; font-weight: 600; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; align-items: flex-end; }
+  /* same tile body as index.html */
+  .tile { --tw: 64px; display: inline-block; width: var(--tw); height: calc(var(--tw) * 1.4); flex: none; position: relative; vertical-align: bottom;
+    margin-bottom: calc(var(--tw) * .13);
+    background: radial-gradient(120% 90% at 30% 20%, #fffef8 0%, #fbf5e2 55%, #efe5c6 100%);
+    border: 1px solid #cdbf98; border-radius: calc(var(--tw) * .13);
+    box-shadow: inset calc(var(--tw) * .03) calc(var(--tw) * .04) 0 rgba(255,255,255,.9), inset calc(var(--tw) * -.04) calc(var(--tw) * -.05) calc(var(--tw) * .06) rgba(150,125,70,.28),
+      0 calc(var(--tw) * .05) 0 #e6dbb8, 0 calc(var(--tw) * .06) 0 #cdbf98, 0 calc(var(--tw) * .13) 0 #1e6b4f,
+      0 calc(var(--tw) * .16) calc(var(--tw) * .16) rgba(0,0,0,.4); }
+  .tile svg { width: 100%; height: 100%; display: block; }
+  .tile.back { background: radial-gradient(120% 90% at 30% 20%, #4fae8c 0%, #2b7d61 55%, #1d5c47 100%); border-color: #164a39;
+    box-shadow: inset calc(var(--tw) * .03) calc(var(--tw) * .04) 0 rgba(255,255,255,.25), 0 calc(var(--tw) * .06) 0 #e6dbb8, 0 calc(var(--tw) * .07) 0 #cdbf98,
+      0 calc(var(--tw) * .12) calc(var(--tw) * .14) rgba(0,0,0,.4); margin-bottom: calc(var(--tw) * .07); }
+  .tile.back::after { content: ""; position: absolute; inset: 16%; border: 1px solid rgba(255,255,255,.22); border-radius: 2px;
+    background: repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 2px, transparent 2px 5px); }
+  .hand { gap: 3px; }
+  .hand .tile { --tw: 48px; }
+  .small .tile { --tw: 28px; }
+</style>
+</head>
+<body>
+<h1>Tile set</h1>
+<p>Every face is drawn in the page as SVG: brush-stroke characters, shaded dots, bamboo with nodes, a bird on 1 bamboo, and eight flower and season designs. No fonts, images or Unicode mahjong glyphs.</p>
+<div id="out"></div>
+<script src="ui/tiles.js"></script>
+<script>
+  var T = window.HKMJ_TILES, html = '';
+  var groups = [['Characters', 0, 9], ['Dots', 9, 18], ['Bamboo', 18, 27], ['Winds and dragons', 27, 34], ['Flowers and seasons', 34, 42]];
+  groups.forEach(function (g) {
+    html += '<h2>' + g[0] + '</h2><div class="row">';
+    for (var k = g[1]; k < g[2]; k++) html += T.tile(k);
+    if (g[1] === 27) html += T.back();
+    html += '</div>';
+  });
+  html += '<h2>A hand at game size</h2><div class="row hand">' + [0, 1, 2, 12, 13, 14, 18, 22, 26, 27, 27, 31, 32, 33].map(function (k) { return T.tile(k); }).join('') + '</div>';
+  html += '<h2>Discard size</h2><div class="row small">';
+  for (var k = 0; k < 42; k++) html += T.tile(k);
+  document.getElementById('out').innerHTML = html + '</div>';
+</script>
+</body>
+</html>

@@ -1,0 +1,920 @@
+{
+ "rules": {
+  "min_fan": 3,
+  "flower_table": true,
+  "seven_pairs": true,
+  "dead_wall_reserve": 14,
+  "policy": "EV-A"
+ },
+ "passes": [
+  {
+   "rounds": 1000,
+   "wall_rate": 0.142,
+   "seed_start": 5000001,
+   "records": 56958,
+   "v_check": {
+    "won_decisions": 11518,
+    "mean_predicted_V": 144.6,
+    "mean_realised": 107.8
+   },
+   "L": 33.73
+  },
+  {
+   "rounds": 1000,
+   "wall_rate": 0.097,
+   "seed_start": 5001001,
+   "records": 51755,
+   "v_check": {
+    "won_decisions": 11098,
+    "mean_predicted_V": 88.9,
+    "mean_realised": 88.8
+   },
+   "L": 28.33
+  },
+  {
+   "rounds": 1000,
+   "wall_rate": 0.106,
+   "seed_start": 5002001,
+   "records": 53269,
+   "v_check": {
+    "won_decisions": 11341,
+    "mean_predicted_V": 102.1,
+    "mean_realised": 92.1
+   },
+   "L": 30.33
+  },
+  {
+   "rounds": 1000,
+   "wall_rate": 0.082,
+   "seed_start": 5003001,
+   "records": 52966,
+   "v_check": {
+    "won_decisions": 11666,
+    "mean_predicted_V": 96.2,
+    "mean_realised": 95.7
+   },
+   "L": 29.33
+  },
+  {
+   "rounds": 1000,
+   "wall_rate": 0.083,
+   "seed_start": 5004001,
+   "records": 52597,
+   "v_check": {
+    "won_decisions": 11560,
+    "mean_predicted_V": 96.1,
+    "mean_realised": 96.1
+   },
+   "L": 29.98
+  },
+  {
+   "rounds": 1000,
+   "wall_rate": 0.086,
+   "seed_start": 5005001,
+   "records": 52868,
+   "v_check": {
+    "won_decisions": 11589,
+    "mean_predicted_V": 95.9,
+    "mean_realised": 100.1
+   },
+   "L": 30.74
+  }
+ ],
+ "L": 30.74,
+ "loss": {
+  "cheap_concealed|T3": [
+   37.03,
+   17288
+  ],
+  "cheap_concealed|*": [
+   44.24,
+   39341
+  ],
+  "ALL": [
+   46.18,
+   158431
+  ],
+  "half_flush|T2": [
+   48.52,
+   11647
+  ],
+  "half_flush|*": [
+   45.51,
+   48422
+  ],
+  "half_flush|T1": [
+   65.03,
+   7188
+  ],
+  "half_flush|T0": [
+   97.62,
+   3418
+  ],
+  "all_chows_concealed|T3": [
+   36.06,
+   7975
+  ],
+  "all_chows_concealed|*": [
+   44.25,
+   15822
+  ],
+  "all_chows_concealed|T2": [
+   45.66,
+   4118
+  ],
+  "all_chows_concealed|T1": [
+   66.56,
+   2838
+  ],
+  "standard_concealed|T0": [
+   97.33,
+   908
+  ],
+  "standard_concealed|*": [
+   92.0,
+   998
+  ],
+  "all_pungs|T3": [
+   36.93,
+   6089
+  ],
+  "all_pungs|*": [
+   45.52,
+   14225
+  ],
+  "all_pungs|T2": [
+   45.11,
+   3807
+  ],
+  "all_pungs|T1": [
+   63.28,
+   3018
+  ],
+  "all_pungs|T0": [
+   92.92,
+   1311
+  ],
+  "half_flush|T3": [
+   39.26,
+   26169
+  ],
+  "cheap_concealed|T2": [
+   44.27,
+   11794
+  ],
+  "value_pungs|T2": [
+   46.59,
+   2506
+  ],
+  "value_pungs|*": [
+   46.38,
+   8037
+  ],
+  "value_pungs|T1": [
+   63.25,
+   1869
+  ],
+  "value_pungs|T0": [
+   96.58,
+   727
+  ],
+  "seven_pairs|T1": [
+   61.99,
+   598
+  ],
+  "seven_pairs|*": [
+   66.45,
+   1655
+  ],
+  "cheap_concealed|T1": [
+   61.07,
+   7349
+  ],
+  "cheap_concealed|T0": [
+   98.2,
+   2910
+  ],
+  "jade_dragon|T3": [
+   39.43,
+   5570
+  ],
+  "jade_dragon|*": [
+   48.08,
+   13853
+  ],
+  "full_flush|T3": [
+   38.93,
+   3100
+  ],
+  "full_flush|*": [
+   50.41,
+   9603
+  ],
+  "full_flush|T2": [
+   49.08,
+   2799
+  ],
+  "jade_dragon|T2": [
+   49.81,
+   5105
+  ],
+  "seven_pairs|T0": [
+   108.01,
+   685
+  ],
+  "full_flush|T1": [
+   62.44,
+   2369
+  ],
+  "full_flush|T0": [
+   96.48,
+   1335
+  ],
+  "standard_open|T0": [
+   117.03,
+   1143
+  ],
+  "standard_open|*": [
+   52.15,
+   5822
+  ],
+  "jade_dragon|T1": [
+   64.52,
+   2783
+  ],
+  "standard_open|T2": [
+   43.98,
+   1667
+  ],
+  "standard_open|T1": [
+   63.78,
+   1505
+  ],
+  "thirteen_orphans|*": [
+   56.58,
+   454
+  ],
+  "value_pungs|T3": [
+   35.23,
+   2935
+  ],
+  "seven_pairs|T2": [
+   43.18,
+   319
+  ],
+  "all_chows_concealed|T0": [
+   114.64,
+   891
+  ],
+  "standard_open|T3": [
+   38.08,
+   1507
+  ],
+  "jade_dragon|T0": [
+   123.35,
+   395
+  ]
+ },
+ "table": {
+  "standard_open|3|0": [
+   92.0,
+   8
+  ],
+  "standard_open|3|1": [
+   64.0,
+   4
+  ],
+  "standard_open|3|2": [
+   64.0,
+   1
+  ],
+  "value_pungs|5|0": [
+   96.0,
+   15
+  ],
+  "value_pungs|5|1": [
+   105.78,
+   9
+  ],
+  "value_pungs|5|2": [
+   99.0,
+   5
+  ],
+  "value_pungs|5|3": [
+   99.0,
+   11
+  ],
+  "cheap_concealed|5|0": [
+   96.0,
+   14
+  ],
+  "cheap_concealed|5|1": [
+   60.86,
+   56
+  ],
+  "cheap_concealed|5|2": [
+   59.43,
+   19
+  ],
+  "cheap_concealed|5|3": [
+   59.43,
+   2
+  ],
+  "mixed_terminals|4|5": [
+   288.0,
+   2
+  ],
+  "dragons_winds|3|1": [
+   48.0,
+   1
+  ],
+  "dragons_winds|3|2": [
+   48.0,
+   1
+  ],
+  "all_chows_concealed|3|0": [
+   36.85,
+   938
+  ],
+  "all_chows_concealed|3|1": [
+   43.12,
+   1201
+  ],
+  "all_chows_concealed|3|2": [
+   43.12,
+   946
+  ],
+  "all_chows_concealed|3|3": [
+   43.12,
+   427
+  ],
+  "all_chows_concealed|3|4": [
+   43.12,
+   61
+  ],
+  "all_chows_concealed|3|5": [
+   43.12,
+   13
+  ],
+  "standard_concealed|3|0": [
+   60.0,
+   16
+  ],
+  "standard_concealed|3|1": [
+   50.67,
+   6
+  ],
+  "seven_pairs|4|0": [
+   81.35,
+   130
+  ],
+  "seven_pairs|4|1": [
+   75.15,
+   33
+  ],
+  "seven_pairs|4|2": [
+   66.67,
+   6
+  ],
+  "seven_pairs|4|3": [
+   32.0,
+   1
+  ],
+  "half_flush|4|0": [
+   118.14,
+   981
+  ],
+  "half_flush|4|1": [
+   109.89,
+   1163
+  ],
+  "half_flush|4|2": [
+   109.89,
+   898
+  ],
+  "half_flush|4|3": [
+   109.89,
+   1008
+  ],
+  "half_flush|4|4": [
+   109.89,
+   1216
+  ],
+  "half_flush|4|5": [
+   109.89,
+   856
+  ],
+  "half_flush|4|6": [
+   94.68,
+   302
+  ],
+  "all_pungs|5|0": [
+   142.63,
+   35
+  ],
+  "all_pungs|5|1": [
+   152.53,
+   14
+  ],
+  "all_pungs|5|2": [
+   152.53,
+   10
+  ],
+  "all_pungs|5|3": [
+   152.53,
+   6
+  ],
+  "all_pungs|5|4": [
+   112.0,
+   11
+  ],
+  "all_pungs|5|5": [
+   112.0,
+   2
+  ],
+  "standard_open|2|0": [
+   50.25,
+   181
+  ],
+  "standard_open|2|1": [
+   52.99,
+   147
+  ],
+  "standard_open|2|2": [
+   52.99,
+   102
+  ],
+  "standard_open|2|3": [
+   52.99,
+   61
+  ],
+  "standard_open|2|4": [
+   52.99,
+   12
+  ],
+  "standard_open|2|5": [
+   32.0,
+   1
+  ],
+  "full_flush|7|0": [
+   276.22,
+   470
+  ],
+  "full_flush|7|1": [
+   253.23,
+   500
+  ],
+  "full_flush|7|2": [
+   224.29,
+   326
+  ],
+  "full_flush|7|3": [
+   190.68,
+   279
+  ],
+  "full_flush|7|4": [
+   186.41,
+   279
+  ],
+  "full_flush|7|5": [
+   155.44,
+   108
+  ],
+  "full_flush|7|6": [
+   155.44,
+   36
+  ],
+  "value_pungs|4|0": [
+   89.32,
+   309
+  ],
+  "value_pungs|4|1": [
+   86.18,
+   486
+  ],
+  "value_pungs|4|2": [
+   86.18,
+   394
+  ],
+  "value_pungs|4|3": [
+   86.18,
+   268
+  ],
+  "value_pungs|4|4": [
+   85.57,
+   74
+  ],
+  "value_pungs|4|5": [
+   85.57,
+   5
+  ],
+  "cheap_concealed|4|0": [
+   67.24,
+   774
+  ],
+  "cheap_concealed|4|1": [
+   58.72,
+   1354
+  ],
+  "cheap_concealed|4|2": [
+   58.72,
+   1070
+  ],
+  "cheap_concealed|4|3": [
+   58.72,
+   553
+  ],
+  "cheap_concealed|4|4": [
+   58.72,
+   225
+  ],
+  "cheap_concealed|4|5": [
+   58.72,
+   15
+  ],
+  "all_chows_concealed|2|0": [
+   27.78,
+   184
+  ],
+  "all_chows_concealed|2|1": [
+   35.34,
+   139
+  ],
+  "all_chows_concealed|2|2": [
+   35.34,
+   54
+  ],
+  "all_chows_concealed|2|3": [
+   35.34,
+   9
+  ],
+  "all_chows_concealed|2|4": [
+   35.34,
+   8
+  ],
+  "all_chows_concealed|2|5": [
+   35.34,
+   3
+  ],
+  "standard_concealed|2|0": [
+   48.36,
+   66
+  ],
+  "standard_concealed|2|1": [
+   57.52,
+   18
+  ],
+  "standard_concealed|2|2": [
+   57.52,
+   3
+  ],
+  "seven_pairs|6|0": [
+   192.0,
+   10
+  ],
+  "seven_pairs|6|1": [
+   192.0,
+   4
+  ],
+  "half_flush|3|0": [
+   80.21,
+   596
+  ],
+  "half_flush|3|1": [
+   81.11,
+   668
+  ],
+  "half_flush|3|2": [
+   81.11,
+   442
+  ],
+  "half_flush|3|3": [
+   81.11,
+   497
+  ],
+  "half_flush|3|4": [
+   81.11,
+   514
+  ],
+  "half_flush|3|5": [
+   81.11,
+   381
+  ],
+  "half_flush|3|6": [
+   70.6,
+   86
+  ],
+  "standard_open|1|0": [
+   38.16,
+   665
+  ],
+  "standard_open|1|1": [
+   40.92,
+   60
+  ],
+  "standard_open|1|2": [
+   40.92,
+   33
+  ],
+  "standard_open|1|3": [
+   40.92,
+   3
+  ],
+  "all_pungs|4|0": [
+   92.25,
+   339
+  ],
+  "all_pungs|4|1": [
+   92.59,
+   423
+  ],
+  "all_pungs|4|2": [
+   92.59,
+   374
+  ],
+  "all_pungs|4|3": [
+   85.91,
+   367
+  ],
+  "all_pungs|4|4": [
+   85.91,
+   300
+  ],
+  "all_pungs|4|5": [
+   85.91,
+   98
+  ],
+  "all_pungs|4|6": [
+   85.91,
+   2
+  ],
+  "value_pungs|3|0": [
+   60.3,
+   240
+  ],
+  "value_pungs|3|1": [
+   63.85,
+   325
+  ],
+  "value_pungs|3|2": [
+   63.85,
+   224
+  ],
+  "value_pungs|3|3": [
+   63.85,
+   126
+  ],
+  "value_pungs|3|4": [
+   63.85,
+   50
+  ],
+  "value_pungs|3|5": [
+   63.85,
+   3
+  ],
+  "cheap_concealed|3|0": [
+   38.23,
+   1046
+  ],
+  "cheap_concealed|3|1": [
+   48.88,
+   1475
+  ],
+  "cheap_concealed|3|2": [
+   48.88,
+   1205
+  ],
+  "cheap_concealed|3|3": [
+   48.88,
+   824
+  ],
+  "cheap_concealed|3|4": [
+   48.88,
+   350
+  ],
+  "cheap_concealed|3|5": [
+   48.88,
+   73
+  ],
+  "cheap_concealed|3|6": [
+   48.88,
+   3
+  ],
+  "mixed_terminals|5|5": [
+   64.0,
+   1
+  ],
+  "seven_pairs|5|0": [
+   110.53,
+   87
+  ],
+  "seven_pairs|5|1": [
+   102.74,
+   19
+  ],
+  "seven_pairs|5|2": [
+   88.8,
+   9
+  ],
+  "seven_pairs|5|3": [
+   88.8,
+   1
+  ],
+  "all_chows_concealed|4|0": [
+   67.23,
+   47
+  ],
+  "all_chows_concealed|4|1": [
+   52.65,
+   47
+  ],
+  "all_chows_concealed|4|2": [
+   52.65,
+   15
+  ],
+  "thirteen_orphans|7|0": [
+   460.8,
+   5
+  ],
+  "thirteen_orphans|7|1": [
+   486.4,
+   5
+  ],
+  "thirteen_orphans|7|2": [
+   420.57,
+   7
+  ],
+  "thirteen_orphans|7|3": [
+   412.44,
+   9
+  ],
+  "thirteen_orphans|7|4": [
+   96.0,
+   3
+  ],
+  "standard_concealed|1|0": [
+   32.55,
+   29
+  ],
+  "standard_concealed|1|1": [
+   40.0,
+   1
+  ],
+  "standard_concealed|1|2": [
+   40.0,
+   1
+  ],
+  "jade_dragon|7|0": [
+   431.97,
+   278
+  ],
+  "jade_dragon|7|1": [
+   361.08,
+   392
+  ],
+  "jade_dragon|7|2": [
+   304.8,
+   557
+  ],
+  "jade_dragon|7|3": [
+   274.46,
+   517
+  ],
+  "jade_dragon|7|4": [
+   245.09,
+   410
+  ],
+  "jade_dragon|7|5": [
+   190.57,
+   257
+  ],
+  "jade_dragon|7|6": [
+   132.16,
+   50
+  ],
+  "half_flush|5|0": [
+   164.36,
+   44
+  ],
+  "half_flush|5|1": [
+   124.24,
+   34
+  ],
+  "half_flush|5|2": [
+   107.52,
+   25
+  ],
+  "half_flush|5|3": [
+   105.43,
+   12
+  ],
+  "half_flush|5|4": [
+   105.43,
+   5
+  ],
+  "half_flush|5|5": [
+   105.43,
+   9
+  ],
+  "half_flush|5|6": [
+   105.43,
+   2
+  ],
+  "all_pungs|3|0": [
+   71.13,
+   266
+  ],
+  "all_pungs|3|1": [
+   73.18,
+   223
+  ],
+  "all_pungs|3|2": [
+   73.18,
+   230
+  ],
+  "all_pungs|3|3": [
+   73.18,
+   186
+  ],
+  "all_pungs|3|4": [
+   70.55,
+   155
+  ],
+  "all_pungs|3|5": [
+   60.48,
+   61
+  ],
+  "all_pungs|3|6": [
+   60.48,
+   5
+  ],
+  "standard_open|0|0": [
+   91.24,
+   42
+  ],
+  "standard_open|0|1": [
+   73.14,
+   14
+  ],
+  "standard_open|0|2": [
+   73.14,
+   7
+  ],
+  "standard_open|0|3": [
+   64.0,
+   1
+  ],
+  "all_pungs|*": [
+   84.52,
+   3107
+  ],
+  "cheap_concealed|*": [
+   52.88,
+   9058
+  ],
+  "half_flush|*": [
+   100.97,
+   9739
+  ],
+  "jade_dragon|*": [
+   296.37,
+   2461
+  ],
+  "full_flush|*": [
+   228.8,
+   1998
+  ],
+  "all_chows_concealed|*": [
+   41.01,
+   4092
+  ],
+  "standard_open|*": [
+   46.19,
+   1342
+  ],
+  "value_pungs|*": [
+   77.92,
+   2544
+  ],
+  "seven_pairs|*": [
+   95.44,
+   300
+  ],
+  "standard_concealed|*": [
+   47.77,
+   140
+  ],
+  "thirteen_orphans|*": [
+   402.76,
+   29
+  ],
+  "mixed_terminals|*": [
+   213.33,
+   3
+  ],
+  "dragons_winds|*": [
+   48.0,
+   2
+  ]
+ }
+}

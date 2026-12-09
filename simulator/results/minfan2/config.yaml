@@ -1,0 +1,179 @@
+# HK mahjong simulation config. Rules and fan values live here so they can
+# change without touching the engine. Source of truth for fan values:
+# https://www.mahjonggame.hk/learn/hk-mahjong/scoring (see results/notes.md).
+
+table:
+  min_fan: 2
+  fan_cap: null            # DEFERRED, do not apply. May be 10, 8, 13, or none.
+  flower_table: true       # ASSUMPTION (open item 2), confirm
+
+wall:
+  dead_wall_reserve: 14
+  hand_size: 13
+
+calls:
+  chow_from_left_only: true      # ASSUMPTION (open item 4), confirm
+  multiple_ron: head_bump        # first claimant in turn order after the discarder wins
+
+limit_hands_stack: false   # a limit hand scores its listed value alone
+
+standard_items:
+  all_chows: 1
+  concealed_hand: 1        # a concealed kong breaks it
+  self_draw: 1
+  dragon_pung: 1           # per dragon pung/kong
+  seat_wind_pung: 1
+  prevailing_wind_pung: 1  # if also seat wind, see note N1
+  no_flowers: 1            # flower tables only
+  seat_flower: 1           # per matching flower/season; flower tables only
+  full_flower_set: 2       # replaces that set's seat flower
+  robbing_kong: 1
+  last_tile: 1             # +1 if self-drawn (comes from self_draw item)
+  win_on_kong: 2           # includes self-draw; do not add separately
+  all_pungs: 3
+  half_flush: 3
+  flower_hand: 3           # seven flowers, instant win
+  mixed_terminals: 4       # pungs of 1s, 9s, honours only; includes all pungs
+  small_three_dragons: 5
+  small_four_winds: 6
+  full_flush: 7
+  great_three_dragons: 8
+  all_concealed_pungs: 8   # replaces all_pungs and concealed_hand
+  double_kong_win: 8
+  big_flower_hand: 8       # instant win
+
+limit_items:               # fixed values; do not stack
+  all_honours: 10
+  pure_terminals: 10
+  nine_gates: 10
+  great_four_winds: 13
+  thirteen_orphans: 13
+  all_kongs: 13
+  heavenly_hand: 13
+  earthly_hand: 13
+  human_hand: 13           # some tables pay 3; default 13 (open item 6)
+
+house_rules:               # ENABLED
+  voided_suit:
+    enabled: true
+    fan: 1                 # exactly two number suits, one missing (N3)
+  seven_pairs:
+    enabled: true
+    fan: 4                 # seven different concealed pairs
+  jade_dragons:
+    enabled: true
+    fan: 10
+    pairings:              # one suit plus its matching dragon pung
+      - {name: jade,  suit: bamboo,     dragon: green}
+      - {name: ruby,  suit: characters, dragon: red}
+      - {name: pearl, suit: dots,       dragon: white}
+    # ASSUMPTION (open item 3): all tiles come from that suit and its dragon only
+
+interpretations:
+  # N1: double-wind pung = seat 1 + prevailing 1 = 2 from winds
+  double_wind_total: 2
+  # Small Four Winds: page says seat/prevailing wind and All Pungs can add;
+  # Half Flush is included (not added).
+  small_four_winds_adds_wind_pungs: true
+  small_four_winds_adds_all_pungs: true
+  small_four_winds_includes_half_flush: true
+  # Seven pairs: concealed by definition, so Concealed Hand is not added.
+  seven_pairs_adds_concealed: false
+  # Jade/Ruby/Pearl dragon scored as a limit-style hand (does not stack).
+  jade_dragons_is_limit: true
+  # Flower hands score their listed value alone.
+  flower_hands_alone: true
+
+points_at_fan_limit_10:    # HELD for later EV run. Do not use in the fan scorer.
+  3: 8
+  4: 16
+  5: 24
+  6: 32
+  7: 48
+  8: 64
+  9: 96
+  10: 128
+
+targets:
+  A:
+    name: all_pairs
+    definition: seven_pairs  # DEFAULT, open item 1: user has not confirmed
+    flagged_default: true
+  B:
+    name: min_fan_standard
+    definition: standard_3fan
+
+experiment:
+  tiers: [1, 2, 3]
+  policies: [A, B]
+  deals: 10000
+  seed_start: 1
+  focal_seat: rotate         # seat = seed mod 4; seat 0 is dealer (East)
+  prevailing_wind: 0         # East round
+  workers: 2
+
+# ---------------------------------------------------------------------------
+# Adaptive table (all four seats run bots/adaptive_bot.py). See DESIGN.md.
+# ---------------------------------------------------------------------------
+adaptive:
+  prune_distance: 1          # only plans within best distance + 1 get a full estimate
+  discard_bias: 0.7          # opponents discard useful tiles less often than at random
+  first_step_power: 0.5      # first step's draw rate = typical x (own / typical)^0.5 (2026-12-04):
+                             # on 252 replay positions 1.0 left 48 picks further from ready than
+                             # needed after a refit, 0.5 left none (wrong-way pairs 14.0% -> 10.8%)
+  progress_default:          # useful fraction of unseen tiles per turn at later steps, by distance 1..6;
+                             # used only until calibration fits a progress table (see DESIGN.md)
+    draw: [0.15, 0.22, 0.3, 0.38, 0.45, 0.5]
+    pung: [0.03, 0.04, 0.05, 0.05, 0.05, 0.05]
+    chow: [0.05, 0.08, 0.1, 0.1, 0.1, 0.1]
+  typical_wait:              # unseen winning tiles assumed once tenpai (before calibration)
+    standard: 5
+    seven_pairs: 2.5
+    thirteen_orphans: 3
+  # Share of eventual wins that will be legal, by fan still missing after the
+  # plan's guaranteed fan and the player's flower fan (index = missing fan).
+  legal_share_self_draw: [1.0, 1.0, 0.3, 0.1]
+  legal_share_discard: [1.0, 0.3, 0.1, 0.03]
+  opp_hazard_base: 0.018     # per-opponent chance of winning per turn, no melds
+  opp_hazard_meld_mult: [1.0, 1.4, 2.0, 3.0, 4.0]
+  switch_margin_rel: 0.10    # hysteresis: a new target must beat the current one by 10%...
+  switch_margin_abs: 0.005   # ...and by 0.5 pp
+  calibration_file: results/minfan2/calibration.json   # used if present; identity otherwise
+  safety:
+    enabled: false           # OFF (user decision 2026-12-02): withholding raised ties ~3 pp
+                             # and blocked 3 of 368 threat winning tiles. Kept for a later
+                             # points/EV run, where defence may pay off.
+    high_fan_threshold: 6    # withhold tiles feeding an opponent's apparent hand of this fan or more
+    min_melds_close: 2       # exposed sets needed to count an opponent as close
+    discard_read_min: 9      # discards needed before a concealed flush read is trusted
+    full_flush_min_sets: 3   # exposed sets needed before an exposed flush reads as full (7)
+    concealed_full_flush_discards: 12
+    late_live_tiles: 40      # a concealed full-flush read counts as close below this
+
+table_sim:
+  deals: 10000
+  seed_start: 1
+  workers: 2
+  prevailing_wind: 0
+
+payout_fan_cap: 10           # payouts above 10 fan pay the 10-fan limit (scorer stays uncapped)
+payout_scheme: half_gun      # discard win: discarder pays 2 x base, the other two 1 x base each
+self_draw_pay: 1             # user's rule 2026-12-08 (see the main config.yaml)
+                             # (winner still gets 4 x base); self-draw: each pays 2 x base.
+                             # full_gun (all runs before 2026-12-03): discarder pays 4 x base alone.
+deal_rotation: every_hand    # the deal passes after every hand, so a wind round is exactly 4 hands
+                             # and a full game 16 (user's rule, 2026-12-04). dealer_keeps (the
+                             # default when the key is missing): the dealer keeps the deal on a
+                             # dealer win or a wall game; it passes only when a non-dealer wins.
+
+# ---------------------------------------------------------------------------
+# EV-maximising bot (bots/ev_bot.py): EV = P_win x V - P_opp x L
+# ---------------------------------------------------------------------------
+ev:
+  L: 22.9                    # fallback only: the EV calibration fits the mean payment per non-winner and stores it with the V table (about 59 on 2026-12-07; 22.9 was an early baseline and undercounted losses)
+  prune_distance: 2          # look one step further than the win-maximiser for bigger hands
+  switch_margin_rel: 0.10
+  switch_margin_points: 0.5
+  decline_win: false         # variant: decline a sure win to play for more (off)
+  calibration_P: results/minfan2/ev/calib_P_A.json
+  calibration_V: results/minfan2/ev/calib_V_A.json
