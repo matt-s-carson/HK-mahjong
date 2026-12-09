@@ -26,10 +26,11 @@ function fakeNet() {
     const a = { h: null, c: null, closed: false, q: [] }, b = { h: null, c: null, closed: false, q: [] };
     function end(me, other) {
       return {
-        send: (m) => { if (me.closed) return; const c = copy(m); later(() => { if (!other.closed) { if (other.h) other.h(c); else other.q.push(c); } }); },
+        send: (m) => { if (me.closed || me.cut) return; const c = copy(m); later(() => { if (!other.closed) { if (other.h) other.h(c); else other.q.push(c); } }); },
         close: () => { if (me.closed) return; me.closed = true; other.closed = true; later(() => { if (me.c) me.c(); if (other.c) other.c(); }); },
         onMessage: (fn) => { me.h = fn; while (me.q.length) fn(me.q.shift()); },
-        onClose: (fn) => { me.c = fn; }
+        onClose: (fn) => { me.c = fn; },
+        cut: () => { me.cut = true; other.cut = true; }
       };
     }
     return [end(a, b), end(b, a)];
@@ -143,6 +144,44 @@ async function main() {
     check(guests[0].ses.match.hands.length === sum.hands, `the returning friend has all ${sum.hands} hands`);
     check(all.every((s) => s.errors.length === 0), 'no answers refused: ' + all.map((s) => s.errors.join(';')));
     room.close();
+  }
+
+  // a page that goes silent (no close) is noticed by the pings; a new game at the same table
+  {
+    const net = fakeNet();
+    const fast = { pingMs: 20, deadMs: 150 };
+    let hostSes = null;
+    const quick = Object.assign({}, settings, { mode: 'quick' });
+    const room = new R.HostRoom(Object.assign({ net, name: 'H', settings: quick, rules: RULES, onLocal: (m) => later(() => hostSes.receive(copy(m))) }, fast));
+    hostSes = page('ping-1', (m) => later(() => room.local(copy(m))));
+    const code = await room.open();
+    const gi = {}, gj = {};
+    for (const g of [gi, gj]) {
+      g.ses = page('ping-1', (m) => g.room.send(m));
+      g.lobbies = [];
+      g.room = new R.GuestRoom(Object.assign({ net, code, name: g === gi ? 'A' : 'B', onLobby: (lb) => g.lobbies.push(lb), onGame: (m) => g.ses.receive(m), onClose: () => { g.closed = true; } }, fast));
+      g.conn = await g.room.connect();
+    }
+    await wait(200);
+    check(room.lobby().seats[1].connected && room.lobby().seats[2].connected, 'pings keep quiet friends seated');
+    gj.conn.cut();
+    await wait(400);
+    check(!room.seats[2] && gj.closed, 'a silent friend is dropped by the host, and their page notices the host is gone');
+    room.start('ping-1');
+    await room.done;
+    await wait(100);
+    check(gi.ses.isDone(), 'match over');
+    room.newGame();
+    await wait(100);
+    const lb = gi.lobbies[gi.lobbies.length - 1];
+    check(lb && !lb.started && lb.seats[1].kind === 'guest' && lb.seats[2].kind === 'bot', 'new game at the same table: the friend keeps the seat, the dropped one is a bot');
+    gi.ses = page('ping-2', (m) => gi.room.send(m));
+    hostSes = page('ping-2', (m) => later(() => room.local(copy(m))));
+    room.start('ping-2');
+    const s2 = await room.done;
+    await wait(100);
+    check(s2.finished && gi.ses.isDone() && JSON.stringify(gi.ses.match.scores) === JSON.stringify(s2.scores), 'the second game at the table finished for the friend too');
+    room.close(); gi.room.close();
   }
 
   // a full table turns a 4th friend away; kick frees a seat

@@ -308,7 +308,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
    */
   function leaveOnline() {
     if (st.room) { st.room.close(); st.room = null; }
-    if (st.guest) { st.guest.close(); st.guest = null; }
+    if (st.guest) { var gr = st.guest; st.guest = null; gr.opts.onClose = null; gr.close(); }
     if (st.ref) { st.ref.stop(); st.ref = null; }
     if (st.ses && st.ses.remote) st.ses.onUpdate = null;
     st.deadline = null;
@@ -363,11 +363,20 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   }
 
   /** Host: open a table, show the lobby, start the referee on Start. */
-  function hostOnline() {
+  function hostOnline(existing) {
     st.token++;
+    var ses = null, room;
+    if (existing) {
+      room = existing;
+      room.opts.onChange = function () { if (!room.started && st.room === room) showLobby(); };
+      room.opts.onLocal = function (m) { var c = JSON.parse(JSON.stringify(m)); setTimeout(function () { if (ses) ses.receive(c); }, 0); };
+      st.room = room;
+      $('game').hidden = true;
+      showLobby();
+      return;
+    }
     showCard('<h2>Opening a table…</h2><p>Connecting to the free PeerJS broker that introduces the browsers.</p>');
-    var ses = null;
-    var room = new ROOM.HostRoom({ net: PN.net, name: prefs.name || 'Host', rules: BASE_RULES,
+    room = new ROOM.HostRoom({ net: PN.net, name: prefs.name || 'Host', rules: BASE_RULES,
       settings: { mode: prefs.mode, house: prefs.house, claimMs: prefs.online.claimMs, turnMs: prefs.online.turnMs, coach: !!prefs.online.coach,
         botDelayMs: SPEEDS[prefs.speed] || 0, bots: prefs.bots.map(function (b) { return { type: b.type, difficulty: b.difficulty }; }) },
       onLocal: function (m) { var c = JSON.parse(JSON.stringify(m)); setTimeout(function () { if (ses) ses.receive(c); }, 0); },
@@ -442,28 +451,54 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     }
     showCard('<h2>Joining ' + esc(code) + '…</h2><p>Connecting to the host’s browser.</p>');
     store(MP_KEY, { code: code, token: token, name: name, player: null });
-    var ses = null, room = null, gotGame = false;
-    room = new ROOM.GuestRoom({ net: PN.net, code: code, name: name, token: token,
-      onWelcome: function (p, tok) { store(MP_KEY, { code: code, token: tok, name: name, player: p }); },
-      onLobby: function (lb) { if (!gotGame) waitingCard(lb); },
-      onGame: function (m) {
-        if (!gotGame) {
-          gotGame = true;
-          ses = new CL.RemoteSession({ rules: BASE_RULES, onUpdate: onRemote, send: function (x) { room.send(x); } });
-          beginRemote(ses);
-        }
-        ses.receive(m);
-      },
-      onRefused: function (m) { if (ses && ses.isDone()) return; onlineError(gotGame ? 'The table has closed' : 'Could not join ' + code, m.msg); },
-      onClose: function () { if (st.ses === ses && ses && !ses.isDone()) onlineError('Lost the connection to the host', 'The host’s page closed or the connection dropped. Open the link again to take your seat back.'); } });
-    st.guest = room;
-    room.connect().catch(function (e) { onlineError('Could not join ' + code, e); });
+    // the link stays in the address bar, so a refresh takes the seat back
+    if (!/[?&]room=/.test(location.search)) history.replaceState(null, '', location.pathname + '?room=' + code);
+    var ses = null, room = null, gotGame = false, left = false, tries = 0, token0 = st.token;
+    function connect() {
+      var r = new ROOM.GuestRoom({ net: PN.net, code: code, name: name, token: token,
+        onWelcome: function (p, tok) {
+          tries = 0;
+          token = tok;
+          store(MP_KEY, { code: code, token: tok, name: name, player: p });
+          if ($('giveUp')) { if (ses && !ses.isDone()) hideCard(); else if (ses) showFinal(); }   // back after a drop
+        },
+        onLobby: function (lb) {
+          // a new game at the same table: back to the waiting screen
+          if (gotGame && !lb.started && ses && ses.isDone()) { gotGame = false; ses = null; st.ses = null; st.finalShown = false; }
+          if (!gotGame) waitingCard(lb);
+        },
+        onGame: function (m) {
+          if (!gotGame) {
+            gotGame = true;
+            ses = new CL.RemoteSession({ rules: BASE_RULES, onUpdate: onRemote, send: function (x) { room.send(x); } });
+            beginRemote(ses);
+          }
+          ses.receive(m);
+        },
+        onRefused: function (m) { left = true; if (ses && ses.isDone()) return; onlineError(gotGame ? 'The table has closed' : 'Could not join ' + code, m.msg); },
+        onClose: function () {
+          if (left || r !== room || token0 !== st.token) return;
+          // dropped: keep trying for about two minutes; meanwhile a bot plays our seat
+          st.handCard = false;      // an end-of-hand screen that was open is shown again afterwards
+          if (tries++ >= 40) { onlineError('Lost the connection to the host', 'The host’s page may have closed. Open the link again to try once more.'); return; }
+          showCard('<h2>Reconnecting…</h2><p>The connection to the host dropped. A bot is playing your seat until you are back.</p><div class="btns"><button class="secondary" id="giveUp">Stop trying</button></div>');
+          $('giveUp').onclick = function () { left = true; st.ses = null; showSetup(); };
+          setTimeout(function () { if (!left && token0 === st.token) connect(); }, 3000);
+        } });
+      room = r;
+      st.guest = r;
+      r.connect().catch(function (e) {
+        if (gotGame || tries > 0) { if (r.opts.onClose) r.opts.onClose(); }
+        else { left = true; onlineError('Could not join ' + code, e); }
+      });
+    }
+    connect();
 
     function waitingCard(lb) {
       showCard('<h2>Table ' + esc(code) + '</h2><p>You have a seat. The game begins when the host presses Start.</p>' +
         '<table><tbody>' + seatRows(lb, room.player, false) + '</tbody></table><p class="help">' + settingsLine(lb) + '</p>' +
         '<div class="btns"><button class="secondary" id="leaveRoom">Leave</button></div>');
-      $('leaveRoom').onclick = function () { room.close(); store(MP_KEY, null); st.guest = null; history.replaceState(null, '', location.pathname); showSetup(); };
+      $('leaveRoom').onclick = function () { left = true; room.close(); store(MP_KEY, null); st.guest = null; history.replaceState(null, '', location.pathname); showSetup(); };
     }
   }
 
@@ -825,6 +860,8 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       case 'flower': return n + (n === 'You' ? ' set aside ' : ' sets aside ') + tileName(e.tile);
       case 'win': return n + (n === 'You' ? ' win' : ' wins') + (e.selfDraw ? ' by self-draw' : ' off ' + who(e.from));
       case 'wall': return 'Wall game';
+      case 'away': return n + (n === 'You' ? ' lost the connection: a bot plays for you' : ' dropped out: a bot plays for them until they are back');
+      case 'back': return n + (n === 'You' ? ' are back' : ' is back');
     }
     return e.type;
   }
@@ -1118,7 +1155,17 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       (life.pointsPerGame !== null ? ', ' + signed(Math.round(life.pointsPerGame)) + ' points per game' : '') + '.</p>' +
       '<div class="btns"><button class="secondary" id="statsBtn3">Your stats</button><button class="secondary" id="setupBtn">Change settings</button><button class="primary" id="againBtn">Play again</button></div>');
     $('statsBtn3').onclick = function () { showStats(showFinal); };
-    $('againBtn').onclick = function () { if (ses.remote) { st.ses = null; showSetup(); } else startNew(); };
+    $('againBtn').onclick = function () {
+      if (!ses.remote) return startNew();
+      if (st.room) { var room = st.room; st.ses = null; st.ref = null; room.newGame(); hostOnline(room); }
+      else waitHostCard();
+    };
+    if (ses.remote && !st.room) $('againBtn').textContent = 'Stay at the table';
+    if (ses.remote && st.room) $('againBtn').textContent = 'New game, same table';
+    function waitHostCard() {
+      showCard('<h2>Waiting for the host</h2><p>You keep your seat. When the host starts a new game at this table you will be taken there.</p><div class="btns"><button class="secondary" id="leaveT">Leave the table</button></div>');
+      $('leaveT').onclick = function () { store(MP_KEY, null); history.replaceState(null, '', location.pathname); st.ses = null; showSetup(); };
+    }
     $('setupBtn').onclick = function () { st.ses = null; showSetup(); };
   }
 

@@ -91,6 +91,11 @@
     } else if (msg.t === 'state') {
       var v = msg.view, first = this.view === null;
       this.view = v;
+      if (first) {
+        // a page joining a game in progress: earlier hands were played without it, so
+        // only the end-of-hand screen the table is waiting on (if any) is shown
+        this.acked = Math.max(0, this.match.hands.length - (v.needNext ? 1 : 0));
+      }
       if (first || msg.full) {
         this.human = v.you;
         this.mode = this.match.mode = v.mode;

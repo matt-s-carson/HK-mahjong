@@ -288,8 +288,10 @@
   /** A player's page is (back) on line: send them everything. */
   Referee.prototype.connect = function (p) {
     if (!this.isPerson(p)) throw new Error('seat ' + p + ' is a bot');
+    var wasAway = this.started && !this.connected[p];
     this.connected[p] = true;
     var self = this;
+    if (wasAway) this._note('back', p);
     this.handSnaps.forEach(function (h) { self.send(p, { t: 'hand', rec: h.rec, snap: h.snap }); });
     this.out[p] = [];
     this.send(p, { t: 'state', view: this.view(p), events: [], full: true });
@@ -299,6 +301,7 @@
   Referee.prototype.disconnect = function (p) {
     if (!this.connected[p]) return;
     this.connected[p] = false;
+    if (this.started) this._note('away', p);
     var pr = this.prompts[p];
     if (pr) {
       this.prompts[p] = null;
@@ -315,6 +318,14 @@
     this.preDiscard[p] = null;
     if (this.waitingNext) this._checkNext();
     this._flush();
+  };
+
+  /** A public note in everyone's log: someone left ('away') or came back ('back'). */
+  Referee.prototype._note = function (type, p) {
+    var ev = { type: type, player: p, hand: this.match.handNo };
+    this.log.push(ev);
+    if (this.log.length > 40) this.log.shift();
+    for (var q = 0; q < 4; q++) this.out[q].push(ev);
   };
 
   Referee.prototype.receive = function (p, msg) {
@@ -374,7 +385,7 @@
       if (pr.deadline) v.prompt.msLeft = Math.max(0, pr.deadline - Date.now());
     }
     for (var q = 0; q < 4; q++) if (this.prompts[q]) v.waiting.push(q);
-    if (this.waitingNext) v.waitingNext = this.waitingNext.hand;
+    if (this.waitingNext) { v.waitingNext = this.waitingNext.hand; v.needNext = this.nextSeen[p] < this.waitingNext.hand; }
     return v;
   };
 
@@ -434,6 +445,7 @@
 
   /** Play the match to the end. Resolves with the match summary. */
   Referee.prototype.run = async function () {
+    this.started = true;
     var gen = this.match.steps(), it = gen.next(), hands = 0;
     try {
       while (!it.done && !this.stopped) {

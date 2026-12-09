@@ -20,6 +20,10 @@
  *   net.join(id)                     -> Promise<conn>
  *   conn: {send(msg), close(), onMessage(fn), onClose(fn)}
  *
+ * Both sides send {t:'ping'} every few seconds. A connection that stays quiet
+ * much longer than that is treated as dropped (a closed laptop or a lost
+ * network does not always close the connection properly).
+ *
  * Messages, guest -> host: {t:'hello', name, token}, {t:'act'|'next', ...} (game), {t:'ping'}
  * host -> guest: {t:'welcome', player, token}, {t:'full'|'kicked', msg},
  *                {t:'lobby', lobby}, game messages {t:'state'|'hand'|'error'}
@@ -35,6 +39,7 @@
   var WORDS = ['JADE', 'PEAR', 'KITE', 'LAMP', 'MOON', 'PINE', 'ROSE', 'SILK', 'TIDE', 'WAVE', 'LION', 'FERN', 'GOLD', 'IRIS', 'PLUM', 'RUBY',
     'BAMB', 'DOTS', 'WIND', 'STAR', 'TEAK', 'CLAY', 'MINT', 'SAGE'];
   var PREFIX = 'hkmj-room-';
+  var PING_MS = 3000, DEAD_MS = 12000;
 
   function newCode(rand) {
     rand = rand || Math.random;
@@ -64,10 +69,16 @@
    * opts: {net, name (host's), settings: {mode, house, claimMs, turnMs, coach,
    *        bots: 3 x {type, difficulty} for players 1-3 if nobody takes them},
    *        rules, onChange(room) (lobby changed), onLocal(msg) (game message for the host's own page),
-   *        refereeOpts (extra Referee options, e.g. timers in tests), rand}
+   *        refereeOpts (extra Referee options, e.g. timers in tests), rand, pingMs, deadMs}
    */
   function HostRoom(opts) {
+    var self = this;
     this.opts = opts;
+    this.pingMs = opts.pingMs || PING_MS;
+    this.deadMs = opts.deadMs || DEAD_MS;
+    this.seen = [0, 0, 0, 0];
+    this.games = 0;
+    this.pinger = setInterval(function () { self._ping(); }, this.pingMs);
     this.net = opts.net;
     this.code = null;
     this.seats = [{ kind: 'host', name: cleanName(opts.name, 'Host'), connected: true }, null, null, null];
@@ -96,10 +107,22 @@
     throw last;
   };
 
+  /** Keep connections alive and drop the ones that have gone quiet. */
+  HostRoom.prototype._ping = function () {
+    var now = Date.now();
+    for (var p = 1; p < 4; p++) {
+      var c = this.conns[p];
+      if (!c) continue;
+      if (now - this.seen[p] > this.deadMs) { this.conns[p] = null; try { c.close(); } catch (e) { /* gone */ } this._gone(p); continue; }
+      c.send({ t: 'ping' });
+    }
+  };
+
   HostRoom.prototype._onConnect = function (conn) {
     var self = this, player = null;
     conn.onMessage(function (msg) {
       if (!msg || typeof msg !== 'object') return;
+      if (player !== null && self.conns[player] === conn) self.seen[player] = Date.now();
       if (player === null) {
         if (msg.t === 'hello') player = self._hello(conn, msg);
         return;
@@ -133,6 +156,7 @@
       this.seats[p].connected = true;
     }
     this.conns[p] = conn;
+    this.seen[p] = Date.now();
     conn.send({ t: 'welcome', player: p, token: this.tokens[p], code: this.code });
     if (this.started) this.ref.connect(p);
     this._changed();
@@ -208,10 +232,24 @@
     return this.ref;
   };
 
+  /**
+   * After a match, back to the lobby at the same table: friends who are still
+   * here keep their seats, seats of friends who left open up for bots.
+   */
+  HostRoom.prototype.newGame = function () {
+    if (!this.started) return;
+    if (this.ref) this.ref.stop();
+    this.ref = null;
+    this.started = false;
+    for (var p = 1; p < 4; p++) if (this.seats[p] && !this.conns[p]) { this.seats[p] = null; this.tokens[p] = null; }
+    this._changed();
+  };
+
   /** The host's own answers. */
   HostRoom.prototype.local = function (msg) { if (this.ref) this.ref.receive(0, msg); };
 
   HostRoom.prototype.close = function () {
+    clearInterval(this.pinger);
     if (this.ref) this.ref.stop();
     for (var p = 1; p < 4; p++) if (this.conns[p]) { try { this.conns[p].send({ t: 'kicked', msg: 'The host closed the table.' }); } catch (e) { /* gone */ } closeSoon(this.conns[p]); }
     var link = this.link;
@@ -225,6 +263,9 @@
    */
   function GuestRoom(opts) {
     this.opts = opts;
+    this.pingMs = opts.pingMs || PING_MS;
+    this.deadMs = opts.deadMs || DEAD_MS;
+    this.pinger = null;
     this.conn = null;
     this.player = null;
     this.lobby = null;
@@ -235,20 +276,26 @@
     var self = this, o = this.opts;
     var conn = await o.net.join(peerId(o.code));
     this.conn = conn;
+    var seen = Date.now();
+    this.pinger = setInterval(function () {
+      if (Date.now() - seen > self.deadMs) { clearInterval(self.pinger); conn.close(); return; }
+      conn.send({ t: 'ping' });
+    }, this.pingMs);
     conn.onMessage(function (msg) {
       if (!msg || typeof msg !== 'object') return;
+      seen = Date.now();
       if (msg.t === 'welcome') { self.player = msg.player; if (o.onWelcome) o.onWelcome(msg.player, msg.token); }
       else if (msg.t === 'lobby') { self.lobby = msg.lobby; if (o.onLobby) o.onLobby(msg.lobby); }
       else if (msg.t === 'full' || msg.t === 'kicked') { self.closed = true; if (o.onRefused) o.onRefused(msg); }
       else if (msg.t === 'state' || msg.t === 'hand' || msg.t === 'error') { if (o.onGame) o.onGame(msg); }
     });
-    conn.onClose(function () { if (o.onClose) o.onClose(); });
+    conn.onClose(function () { clearInterval(self.pinger); if (o.onClose) o.onClose(); });
     conn.send({ t: 'hello', name: o.name, token: o.token || null });
     return conn;
   };
 
   GuestRoom.prototype.send = function (msg) { if (this.conn) this.conn.send(msg); };
-  GuestRoom.prototype.close = function () { this.closed = true; if (this.conn) this.conn.close(); };
+  GuestRoom.prototype.close = function () { this.closed = true; clearInterval(this.pinger); if (this.conn) this.conn.close(); };
 
   return { newToken: newToken, HostRoom: HostRoom, GuestRoom: GuestRoom, newCode: newCode, normCode: normCode, peerId: peerId, cleanName: cleanName };
 });
