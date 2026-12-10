@@ -83,6 +83,15 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     if (st.ses.remote && p !== st.ses.human && st.ses.kinds[p] !== 'bot') return st.ses.names[p] || REL[rel(p)];
     return REL[rel(p)];
   }
+  /** A player's name where there is one (people online, you if you set a name), else You / Right / Across / Left (user, 2026-12-10). */
+  function playerLabel(p, r) {
+    var ses = st.ses, nm = '';
+    if (ses.remote && ses.kinds[p] !== 'bot') nm = ses.names[p] || '';
+    else if (p === ses.human) nm = prefs.name || '';
+    if (!nm) return REL[r];
+    return esc(nm) + (p === ses.human ? ' <span style="color:var(--card-muted);font-size:12px">(you)</span>' : '');
+  }
+
   function botLabel(p) {
     var sp = st.ses.botSpecs[p];
     if (st.ses.remote && !sp) return st.ses.kinds[p] === 'away' ? 'away · a bot is playing' : '';
@@ -1116,7 +1125,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     html += '<table><thead><tr><th>Player</th><th class="n">This hand</th><th class="n">Total</th></tr></thead><tbody>' +
       [0, 1, 2, 3].map(function (r) {
         var p = (ses.human + r) % 4, d = rec.net[p];
-        return '<tr><td>' + REL[r] + (p !== ses.human ? ' <span style="color:var(--card-muted);font-size:12px">' + esc(botLabel(p)) + '</span>' : '') + '</td><td class="n ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '">' + signed(d) +
+        return '<tr><td>' + playerLabel(p, r) + (p !== ses.human ? ' <span style="color:var(--card-muted);font-size:12px">' + esc(botLabel(p)) + '</span>' : '') + '</td><td class="n ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '">' + signed(d) +
           '</td><td class="n">' + signed(scoreAfter(rec.hand, p)) + '</td></tr>';
       }).join('') + '</tbody></table>';
     // what happens next
