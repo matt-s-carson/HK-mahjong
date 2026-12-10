@@ -521,12 +521,17 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       if (req.type === 'call' && !req.win && prefs.autoPass) { st.answered = req.id; ses.answer(req, null); }
       else {
         st.prompt = req; st.pick = null; st.coach = null; st.cursor = -1;
-        st.resolve = function (v) { st.answered = req.id; st.deadline = null; ses.answer(req, v); };
+        st.resolve = function (v) {
+          if (ses.paused()) return;            // the referee takes no moves while paused
+          st.answered = req.id; st.deadline = null; ses.answer(req, v);
+        };
         render();
         if (prefs.coach && ses.coachAllowed) runCoach();
         nextRemoteHand();
         return;
       }
+    } else if (req && st.prompt && st.prompt.id === req.id && req.msLeft !== undefined) {
+      st.deadline = Date.now() + req.msLeft;       // the clock again after a pause
     } else if (!req && st.prompt) {
       // the question closed without us (out of time, or the claim window shut)
       st.prompt = null; st.resolve = null; st.pick = null; st.coach = null; st.deadline = null;
@@ -915,7 +920,17 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       p = 'You can declare a kong (' + req.options.map(optLabel).join(', ') + '). Press Kong, or tap a tile to discard.';
     }
     if (st.deadline && req) p += ' <span class="cd" id="cd"></span>';
+    // online pause (games with a turn timer): the clocks stop until enough people press Play
+    var pz = ses.remote ? ses.paused() : null;
+    $('pauseBtn').hidden = !(ses.remote && ses.canPause() && !pz);
+    if (pz) {
+      var mine = pz.ready.indexOf(ses.human) >= 0;
+      p = '<b>Paused</b> by ' + who(pz.by) + '. Play goes on when ' + pz.need + (pz.need === 1 ? ' person presses' : ' people press') + ' Play (' +
+        (pz.ready.length ? pz.ready.map(who).join(', ') : 'none yet') + ' so far). ' +
+        (mine ? '<span style="color:var(--muted)">Waiting for the others…</span>' : '<button class="primary" id="playBtn">Play</button>');
+    }
     $('prompt').innerHTML = p;
+    if ($('playBtn')) $('playBtn').onclick = function () { ses.play(); this.disabled = true; };
     tick();
     // sub-choices for several chows or kongs
     var ch = '';
@@ -987,6 +1002,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       if (st.pending) commitPending();
       showRules(RULES, 'scoring', function () { hideCard(); });
     };
+    $('pauseBtn').onclick = function () { if (st.ses && st.ses.remote) st.ses.pause(); };
     $('statsBtn').onclick = function () {
       if (st.pending) commitPending();
       showStats(function () { hideCard(); });

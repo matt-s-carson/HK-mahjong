@@ -179,6 +179,13 @@
     this.sendMsg({ t: 'act', id: r.id, value: v === undefined ? null : v });
   };
 
+  /** Pause the table's clocks, or press play to go on (games with a turn timer). */
+  RemoteSession.prototype.pause = function () { this.sendMsg({ t: 'pause' }); };
+  RemoteSession.prototype.play = function () { this.sendMsg({ t: 'play' }); };
+  /** {by, ready: [players], need} while the game is paused, else null. */
+  RemoteSession.prototype.paused = function () { return this.view && this.view.paused || null; };
+  RemoteSession.prototype.canPause = function () { return !!(this.view && this.view.canPause); };
+
   RemoteSession.prototype.unackedHand = function () {
     return this.match.hands.length > this.acked && this.match.hands[this.acked] ? this.match.hands[this.acked] : null;
   };

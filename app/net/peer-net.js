@@ -62,7 +62,14 @@
           dc.on('open', function () { h.onConnect(wrap(dc)); });
         });
         // lost touch with the broker (friends already connected keep playing): try again
-        peer.on('disconnected', function () { if (!peer.destroyed) setTimeout(function () { try { peer.reconnect(); } catch (e) { /* */ } }, 2000); });
+        // (keeps trying every few seconds until it is back, so friends who drop
+        // can always find the table again)
+        var retry = null;
+        function again() {
+          if (retry || peer.destroyed || !peer.disconnected) return;
+          retry = setTimeout(function () { retry = null; try { peer.reconnect(); } catch (e) { /* */ } setTimeout(again, 5000); }, 2000);
+        }
+        peer.on('disconnected', again);
         peer.on('error', function (e) { console.warn('peer error', e && e.type, e); });
         return { close: function () { try { peer.destroy(); } catch (e) { /* */ } } };
       });

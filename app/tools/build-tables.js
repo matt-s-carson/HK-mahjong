@@ -39,7 +39,8 @@ for (const [name, rel] of Object.entries(SOURCES)) out[name] = entry(rel);
 // minfan2c, kong3c: refit 2026-12-08, continued from an earlier fit with 3
 // pooled passes (held-out 21.7% vs 22.1% won and 21.2% vs 21.6%)
 // *h folders: refit 2026-12-10 for scarce-tile steps (held-out minfan1h 22.4% predicted vs 22.0% won, minfan2h 21.3% vs 22.2%, kong3h 21.2% vs 21.3%)
-const VARIANTS = { minfan1: 'minfan1h', minfan2: 'minfan2h', kong3: 'kong3h' };
+// minfan1q, minfan2q: refit 2026-12-10 after 1 fan = 2 points and 2 fan = 4 (user); held-out minfan1q 23.5% predicted vs 23.3% won, minfan2q 21.9% vs 22.5%
+const VARIANTS = { minfan1: 'minfan1q', minfan2: 'minfan2q', kong3: 'kong3h' };
 out.variants = [];
 for (const [v, dir] of Object.entries(VARIANTS)) {
   const rels = { standard_P: `simulator/results/${dir}/calibration.json`,

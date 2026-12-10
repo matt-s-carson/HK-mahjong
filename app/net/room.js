@@ -39,7 +39,28 @@
   var WORDS = ['JADE', 'PEAR', 'KITE', 'LAMP', 'MOON', 'PINE', 'ROSE', 'SILK', 'TIDE', 'WAVE', 'LION', 'FERN', 'GOLD', 'IRIS', 'PLUM', 'RUBY',
     'BAMB', 'DOTS', 'WIND', 'STAR', 'TEAK', 'CLAY', 'MINT', 'SAGE'];
   var PREFIX = 'hkmj-room-';
-  var PING_MS = 3000, DEAD_MS = 12000;
+  // 30 s before a quiet connection counts as dropped (was 12 s until the
+  // user's report of a player dropped mid-game, 2026-12-10: a tab in the
+  // background or a busy host page can go quiet for a while).
+  var PING_MS = 3000, DEAD_MS = 30000;
+
+  /**
+   * setInterval that keeps ticking in a background tab: browsers slow a hidden
+   * page's timers (Chrome to once a minute after 5 minutes), which used to let
+   * pings lapse. A tiny worker keeps time instead, where workers are available.
+   */
+  function every(ms, fn) {
+    if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      try {
+        var url = URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},' + (+ms) + ')'], { type: 'text/javascript' }));
+        var w = new Worker(url);
+        w.onmessage = function () { fn(); };
+        return { stop: function () { w.terminate(); URL.revokeObjectURL(url); } };
+      } catch (e) { /* fall back to a plain timer */ }
+    }
+    var id = setInterval(fn, ms);
+    return { stop: function () { clearInterval(id); } };
+  }
 
   function newCode(rand) {
     rand = rand || Math.random;
@@ -78,7 +99,7 @@
     this.deadMs = opts.deadMs || DEAD_MS;
     this.seen = [0, 0, 0, 0];
     this.games = 0;
-    this.pinger = setInterval(function () { self._ping(); }, this.pingMs);
+    this.pinger = every(this.pingMs, function () { self._ping(); });
     this.net = opts.net;
     this.code = null;
     this.seats = [{ kind: 'host', name: cleanName(opts.name, 'Host'), connected: true }, null, null, null];
@@ -128,7 +149,7 @@
         return;
       }
       if (self.conns[player] !== conn) return;          // an old connection of a player who came back
-      if (msg.t === 'act' || msg.t === 'next') { if (self.ref) self.ref.receive(player, msg); }
+      if (msg.t === 'act' || msg.t === 'next' || msg.t === 'pause' || msg.t === 'play') { if (self.ref) self.ref.receive(player, msg); }
     });
     conn.onClose(function () {
       if (player === null || self.conns[player] !== conn) return;
@@ -140,6 +161,24 @@
   HostRoom.prototype._hello = function (conn, msg) {
     var p = -1, i;
     if (msg.token) for (i = 1; i < 4; i++) if (this.tokens[i] && this.tokens[i] === msg.token) p = i;
+    if (p < 0 && this.started) {
+      // A friend whose page lost its token (another browser or profile, cleared
+      // storage) comes back to a game in progress (user's bug report
+      // 2026-12-10): give them the away seat with their name, or the only away
+      // seat. Their page's new token then holds the seat.
+      var away = [], nm = cleanName(msg.name, '').toLowerCase();
+      for (i = 1; i < 4; i++) if (this.seats[i] && this.seats[i].kind === 'guest' && (!this.conns[i] || Date.now() - this.seen[i] > 2 * this.pingMs)) away.push(i);
+      var named = away.filter(function (q) { return nm && this.seats[q].name.toLowerCase() === nm; }, this);
+      var back = named.length === 1 ? named[0] : away.length === 1 ? away[0] : -1;
+      if (back > 0) {
+        p = back;
+        this.tokens[p] = typeof msg.token === 'string' && /^[a-z0-9]{8,64}$/.test(msg.token) ? msg.token : newToken(this.opts.rand);
+      } else if (away.length) {
+        conn.send({ t: 'full', msg: 'This game has already started. To take your seat back, join with the name you used before (' +
+          away.map(function (q) { return this.seats[q].name; }, this).join(', ') + ').' });
+        return null;
+      }
+    }
     if (p < 0) {
       if (this.started) { conn.send({ t: 'full', msg: 'This game has already started.' }); return null; }
       for (i = 1; i < 4 && p < 0; i++) if (!this.seats[i]) p = i;
@@ -220,6 +259,7 @@
     this.ref = new REF.Referee(Object.assign({
       rules: this.opts.rules, house: st.house, mode: st.mode, seed: seed, seats: seats,
       claimMs: st.claimMs, turnMs: st.turnMs, coach: !!st.coach, botDelayMs: st.botDelayMs,
+      claimMinMs: st.claimMinMs === undefined ? 1500 : st.claimMinMs,
       send: function (p, msg) {
         if (p === 0) { if (self.opts.onLocal) self.opts.onLocal(msg); }
         else if (self.conns[p]) self.conns[p].send(msg);
@@ -249,7 +289,7 @@
   HostRoom.prototype.local = function (msg) { if (this.ref) this.ref.receive(0, msg); };
 
   HostRoom.prototype.close = function () {
-    clearInterval(this.pinger);
+    this.pinger.stop();
     if (this.ref) this.ref.stop();
     for (var p = 1; p < 4; p++) if (this.conns[p]) { try { this.conns[p].send({ t: 'kicked', msg: 'The host closed the table.' }); } catch (e) { /* gone */ } closeSoon(this.conns[p]); }
     var link = this.link;
@@ -277,10 +317,10 @@
     var conn = await o.net.join(peerId(o.code));
     this.conn = conn;
     var seen = Date.now();
-    this.pinger = setInterval(function () {
-      if (Date.now() - seen > self.deadMs) { clearInterval(self.pinger); conn.close(); return; }
+    this.pinger = every(this.pingMs, function () {
+      if (Date.now() - seen > self.deadMs) { self.pinger.stop(); conn.close(); return; }
       conn.send({ t: 'ping' });
-    }, this.pingMs);
+    });
     conn.onMessage(function (msg) {
       if (!msg || typeof msg !== 'object') return;
       seen = Date.now();
@@ -289,13 +329,13 @@
       else if (msg.t === 'full' || msg.t === 'kicked') { self.closed = true; if (o.onRefused) o.onRefused(msg); }
       else if (msg.t === 'state' || msg.t === 'hand' || msg.t === 'error') { if (o.onGame) o.onGame(msg); }
     });
-    conn.onClose(function () { clearInterval(self.pinger); if (o.onClose) o.onClose(); });
+    conn.onClose(function () { self.pinger.stop(); if (o.onClose) o.onClose(); });
     conn.send({ t: 'hello', name: o.name, token: o.token || null });
     return conn;
   };
 
   GuestRoom.prototype.send = function (msg) { if (this.conn) this.conn.send(msg); };
-  GuestRoom.prototype.close = function () { this.closed = true; clearInterval(this.pinger); if (this.conn) this.conn.close(); };
+  GuestRoom.prototype.close = function () { this.closed = true; if (this.pinger) this.pinger.stop(); if (this.conn) this.conn.close(); };
 
   return { newToken: newToken, HostRoom: HostRoom, GuestRoom: GuestRoom, newCode: newCode, normCode: normCode, peerId: peerId, cleanName: cleanName };
 });

@@ -88,6 +88,8 @@ interpretations:
   flower_hands_alone: true
 
 points_at_fan_limit_10:    # HELD for later EV run. Do not use in the fan scorer.
+  1: 2                      # 1 and 2 fan added 2026-12-10 (user): wins under 3 fan used to pay 0
+  2: 4
   3: 8
   4: 16
   5: 24

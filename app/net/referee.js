@@ -51,6 +51,9 @@
    * opts: {rules (base), house, mode, seed,
    *        seats: 4 x {kind: 'human', name, sub: {type, difficulty}} | {kind: 'bot', type, difficulty, name},
    *        claimMs (default 10000), turnMs (0 = no turn timer), botDelayMs (pause before a bot discards),
+   *        claimMinMs (every discard waits at least this long once two or more
+   *        people are at the table, so a pause does not show that someone can
+   *        claim; default 0, the room sets 1500),
    *        nextMs (longest wait at the end-of-hand screen, default 60000),
    *        send(player, msg), timers: {setTimeout, clearTimeout} (tests), onLog(text)}
    * Physical player numbers 0-3 are fixed for the match (0 = the host); seats
@@ -67,6 +70,9 @@
     this.claimMs = opts.claimMs === undefined ? 10000 : opts.claimMs;
     this.turnMs = opts.turnMs || 0;
     this.botDelayMs = opts.botDelayMs === undefined ? 700 : opts.botDelayMs;
+    this.claimMinMs = opts.claimMinMs || 0;
+    this.claimGate = null;
+    this.paused = null;                    // {by, ready: {player: true}, done: Promise, resolve} while paused
     this.nextMs = opts.nextMs === undefined ? 60000 : opts.nextMs;
     this.send = opts.send;
     this.timers = opts.timers || { setTimeout: setTimeout.bind(null), clearTimeout: clearTimeout.bind(null) };
@@ -165,6 +171,12 @@
   // ------------------------------------------------------------ claim window
   Referee.prototype._openWindow = function (game, seat, tile) {
     var opts = game.claimOptions(seat, tile, game.lastDrawTaken), self = this;
+    // Every discard pauses the same minimum time while two or more people are
+    // here, whether or not anyone can claim it (user's bug report 2026-12-10:
+    // the claim window gave away who held matching tiles).
+    var people = 0;
+    for (var q = 0; q < 4; q++) if (this.isLive(q)) people++;
+    this.claimGate = people >= 2 && this.claimMinMs > 0 ? this._sleep(this.claimMinMs) : null;
     var w = { tile: tile, from: this._phys(game, seat), asked: {}, answers: {}, open: 0, resolve: null, timer: null };
     opts.forEach(function (o) {
       var p = self._phys(game, o.seat);
@@ -178,7 +190,8 @@
     if (!this.window) return;
     w.done = new Promise(function (res) { w.resolve = res; });
     w.deadline = Date.now() + this.claimMs;
-    w.timer = this.timers.setTimeout(function () { self._closeWindow(); }, this.claimMs);
+    if (this.paused) { w.timer = null; this.paused.window = this.claimMs; }      // its clock starts on play
+    else w.timer = this.timers.setTimeout(function () { self._closeWindow(); }, this.claimMs);
     Object.keys(w.asked).forEach(function (k) {
       var p = +k, a = w.asked[p];
       self._setPrompt(p, { kind: 'claim', tile: tile, from: w.from, win: a.win, options: a.options, deadline: w.deadline });
@@ -235,11 +248,13 @@
       pr.resolve = function (v) { self.timers.clearTimeout(pr.timer); if (self.prompts[p] === pr) self.prompts[p] = null; res(v); };
       if (ms > 0) {
         pr.deadline = Date.now() + ms;
-        pr.timer = self.timers.setTimeout(function () {
+        pr.onTime = function () {
           // out of time: a robbing-kong win is passed up, anything else the stand-in bot plays
           pr.resolve(req.type === 'win' && req.robbing ? false : self._subAnswer(p, req));
           self._flush();
-        }, ms);
+        };
+        if (self.paused) { pr.timer = null; self.paused.left.push([pr, ms]); }
+        else pr.timer = self.timers.setTimeout(pr.onTime, ms);
       }
       self._flush();
     });
@@ -316,6 +331,7 @@
       } else if (pr.resolve) pr.resolve(this._subAnswer(p, pr.req));
     }
     this.preDiscard[p] = null;
+    if (this.paused) { delete this.paused.ready[p]; this._checkPlay(); }
     if (this.waitingNext) this._checkNext();
     this._flush();
   };
@@ -335,7 +351,11 @@
       if (this.waitingNext) this._checkNext();
       return;
     }
+    if (msg.t === 'pause') { this.pause(p); return; }
+    if (msg.t === 'play') { this.play(p); return; }
     if (msg.t !== 'act') return;
+    // a move already on its way when the pause came is kept and played on play
+    if (this.paused) { this.paused.held.push([p, msg]); return; }
     var pr = this.prompts[p];
     if (!pr || pr.id !== msg.id) { this.send(p, { t: 'error', msg: 'that question has already closed' }); return; }
     var r = this._check(p, pr, msg.value);
@@ -347,7 +367,7 @@
       w.answers[p] = r.value;
       w.open--;
       if (w.open <= 0) this._closeWindow();
-      else this._flush();
+      else this._flushOne(p);          // only the person who answered sees a change
       return;
     }
     pr.resolve(r.value);
@@ -383,10 +403,25 @@
       v.prompt = {};
       Object.keys(pr).forEach(function (k) { if (k !== 'req' && k !== 'resolve' && k !== 'timer') v.prompt[k] = pr[k]; });
       if (pr.deadline) v.prompt.msLeft = Math.max(0, pr.deadline - Date.now());
+      if (this.paused) {
+        var fz = pr.kind === 'claim' ? this.paused.window : (this.paused.left.filter(function (x) { return x[0] === pr; })[0] || [])[1];
+        if (fz !== undefined) v.prompt.msLeft = fz;
+      }
     }
-    for (var q = 0; q < 4; q++) if (this.prompts[q]) v.waiting.push(q);
+    // Claim questions are private: listing them would show who can claim the
+    // discard (user's bug report 2026-12-10). Turn questions are public.
+    for (var q = 0; q < 4; q++) if (this.prompts[q] && (q === p || this.prompts[q].kind !== 'claim')) v.waiting.push(q);
+    v.canPause = this.canPause();
+    if (this.paused) v.paused = { by: this.paused.by, ready: Object.keys(this.paused.ready).map(Number), need: this._need() };
     if (this.waitingNext) { v.waitingNext = this.waitingNext.hand; v.needNext = this.nextSeen[p] < this.waitingNext.hand; }
     return v;
+  };
+
+  Referee.prototype._flushOne = function (p) {
+    this.seq++;
+    var ev = this.out[p];
+    this.out[p] = [];
+    this.send(p, { t: 'state', view: this.view(p), events: ev });
   };
 
   Referee.prototype._flush = function () {
@@ -397,6 +432,66 @@
       this.out[p] = [];
       this.send(p, { t: 'state', view: this.view(p), events: ev });
     }
+  };
+
+  // ------------------------------------------------------------------- pause
+  // Any person can pause a game that has a turn timer (user, 2026-12-10). The
+  // clocks stop; play goes on once 3 people (or everyone here, if fewer) have
+  // pressed play. Bots and people who are away do not count.
+  Referee.prototype.canPause = function () { return this.turnMs > 0 && this.started && !this.done; };
+
+  Referee.prototype._need = function () {
+    var n = 0;
+    for (var q = 0; q < 4; q++) if (this.isLive(q)) n++;
+    return Math.max(1, Math.min(3, n));
+  };
+
+  Referee.prototype.pause = function (p) {
+    if (this.paused || !this.canPause() || !this.isLive(p)) return;
+    var now = Date.now(), self = this, w = this.window;
+    var ps = this.paused = { by: p, ready: {}, left: [], held: [] };
+    ps.done = new Promise(function (res) { ps.resolve = res; });
+    if (w && !w.closed && w.timer !== null) {
+      this.timers.clearTimeout(w.timer); w.timer = null;
+      ps.window = Math.max(0, w.deadline - now);
+    }
+    for (var q = 0; q < 4; q++) {
+      var pr = this.prompts[q];
+      if (pr && pr.timer !== undefined && pr.timer !== null && pr.onTime) {
+        this.timers.clearTimeout(pr.timer); pr.timer = null;
+        ps.left.push([pr, Math.max(0, pr.deadline - now)]);
+      }
+    }
+    this._flush();
+  };
+
+  Referee.prototype.play = function (p) {
+    var ps = this.paused;
+    if (!ps || !this.isLive(p)) return;
+    ps.ready[p] = true;
+    this._checkPlay();
+  };
+
+  Referee.prototype._checkPlay = function () {
+    var ps = this.paused, self = this;
+    if (!ps) return;
+    var n = 0;
+    for (var q = 0; q < 4; q++) if (ps.ready[q] && this.isLive(q)) n++;
+    if (n < this._need()) { this._flush(); return; }
+    this.paused = null;
+    var now = Date.now(), w = this.window;
+    if (ps.window !== undefined && w && !w.closed) {
+      w.deadline = now + ps.window;
+      w.timer = this.timers.setTimeout(function () { self._closeWindow(); }, ps.window);
+      for (var k in w.asked) if (this.prompts[k] && this.prompts[k].kind === 'claim') this.prompts[k].deadline = w.deadline;
+    }
+    ps.left.forEach(function (x) {
+      var pr = x[0];
+      if (pr.resolve && self.prompts.indexOf(pr) >= 0) { pr.deadline = now + x[1]; pr.timer = self.timers.setTimeout(pr.onTime, x[1]); }
+    });
+    ps.resolve();
+    ps.held.forEach(function (x) { self.receive(x[0], x[1]); });
+    this._flush();
   };
 
   // ---------------------------------------------------------------- the loop
@@ -451,6 +546,8 @@
       while (!it.done && !this.stopped) {
         if (this.match.hands.length > hands) { hands = this.match.hands.length; this._flush(); await this._handOver(); }
         var req = it.value;
+        if (this.claimGate) { var gate = this.claimGate; this.claimGate = null; await gate; }
+        while (this.paused) await this.paused.done;
         var ans = await this._answer(req);
         if (this.window && req.type !== 'call' && !(req.type === 'win' && !req.selfDraw && !req.robbing)) this.window = null;
         it = gen.next(ans);

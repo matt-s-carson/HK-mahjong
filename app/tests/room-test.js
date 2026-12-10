@@ -74,7 +74,7 @@ function page(seed, sendFn) {
   return ses;
 }
 
-const settings = { mode: 'wind_round', house: null, claimMs: 60000, turnMs: 0, coach: false, botDelayMs: 0,
+const settings = { mode: 'wind_round', house: null, claimMs: 60000, turnMs: 0, coach: false, botDelayMs: 0, claimMinMs: 0,
   bots: [SPEC, SPEC, SPEC] };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -120,7 +120,7 @@ async function main() {
     check(refused && refused.t === 'full', 'a new page after the start is turned away');
 
     // friend 0 drops after a while and comes back with the token
-    let dropped = false, back = false;
+    let dropped = false, back = false, dropped2 = false, back2 = false;
     const t0 = Date.now();
     while (!room.ref.done && Date.now() - t0 < 60000) {
       await wait(20);
@@ -134,8 +134,21 @@ async function main() {
         g.room = new R.GuestRoom({ net, code, name: 'Friend 0', token: g.token, onWelcome: (p) => { back = p === 1; }, onGame: (m) => g.ses.receive(m) });
         await g.room.connect();
       }
+      // friend 1 leaves and comes back from a page that lost its token (another
+      // browser): same name, new token (user's bug report 2026-12-10)
+      if (dropped && !dropped2 && room.ref.match.handNo >= 2) {
+        dropped2 = true;
+        guests[1].room.close();
+        await wait(50);
+        const g = guests[1];
+        g.ses = page(seed, (m) => g.room.send(m));
+        g.room = new R.GuestRoom({ net, code, name: 'friend 1', token: R.newToken(), onWelcome: (p) => { back2 = p === 2; },
+          onRefused: (m) => { back2 = m.msg; }, onGame: (m) => g.ses.receive(m) });
+        await g.room.connect();
+      }
     }
     const sum = await room.done;
+    check(back2 === true && room.ref.connected[2], `a friend who lost their token gets seat 2 back by name (${back2})`);
     await wait(30);
     check(back && room.ref.connected[1], `the friend got seat 1 back with the token`);
     check(sum.finished && sum.scores.reduce((a, b) => a + b, 0) === 0, `match finished, zero-sum (${sum.scores})`);

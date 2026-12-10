@@ -194,6 +194,16 @@ with example hands, built from the current game's rules and house rules (`app/ui
 How to Play tab next to it explains the game. Test: `node app/tests/rules-card-test.js` (every
 example hand is scored by the engine and must earn the item it shows).
 
+**Low-fan points and multiplayer fixes (2026-12-10).** A 1-fan win pays 2 base points and a
+2-fan win pays 4 (they paid 0 before); the 1- and 2-fan minimum tables were refitted
+(`simulator/results/minfan1q`, `minfan2q`). Online play: claim questions are private (no
+"waiting for" or highlight on a seat that could claim) and every discard pauses at least 1.5 s
+while two or more people play; a friend whose browser lost its seat key gets their away seat back
+by joining with the same name; a connection gets 30 s of silence before it counts as dropped, and
+the keep-alive pings run in a worker so a background tab keeps them going. In games with a turn
+timer any person can pause (top-bar Pause); the clocks stop until 3 people, or everyone here if
+fewer, press Play.
+
 **Scarce tiles in the win chance (2026-12-10).** Steps that need specific scarce tiles (a jade
 hand's Green dragons, value-honour pungs) use those tiles' live copies; all table sets refitted
 (`simulator/results/std1210`, `minfan1h`, `minfan2h`, `kong3h`; see `simulator/DESIGN.md` section 2).

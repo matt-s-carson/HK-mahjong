@@ -183,6 +183,90 @@ async function main() {
     check(c.errors.length === 0 && ref.view(0).turnMs === 15, 'coach and turn timer settings reach the players: ' + c.errors.slice(0, 2));
   }
 
+  // 8. claim questions stay private (user's bug report 2026-12-10): no one
+  //    else's "waiting" list shows a player who was only asked about a
+  //    discard, and an answer in the window sends nothing to the others;
+  //    every discard pauses at least claimMinMs, claim or not.
+  {
+    const leaks = [], { ref, clients } = setup(['h', 'h', 'h', 'h'], 'mp-private', 'quick', { claimMinMs: 3 });
+    const send = ref.send, sentDuring = [];
+    ref.send = function (p, msg) {
+      if (msg.t === 'state') msg.view.waiting.forEach((q) => { if (q !== p && ref.prompts[q] && ref.prompts[q].kind === 'claim') leaks.push(p + ' sees ' + q); });
+      if (ref.window && !ref.window.closed) sentDuring.push(p);
+      return send.call(this, p, msg);
+    };
+    const recv = ref.receive.bind(ref);
+    let quiet = 0, answered = 0;
+    ref.receive = function (p, msg) {
+      const pr = ref.prompts[p], w = ref.window;
+      if (msg.t === 'act' && pr && pr.kind === 'claim' && w && w.open > 1) {
+        answered++; sentDuring.length = 0; recv(p, msg);
+        if (sentDuring.every((q) => q === p)) quiet++;
+        return;
+      }
+      recv(p, msg);
+    };
+    clients.forEach((c, i) => ref.connect(i));
+    const t0 = Date.now(), sum = await ref.run(), ms = Date.now() - t0;
+    const discards = ref.match.hands.length ? sum.hands : 0;
+    check(leaks.length === 0, 'claim questions are private: ' + leaks.slice(0, 3).join('; '));
+    check(answered > 0 && quiet === answered, `an answer in a shared claim window reaches only the one who answered (${quiet}/${answered})`);
+    check(sum.hands === 1 && ms >= 3 * 20, `every discard waits the minimum (hand took ${ms} ms)`);
+  }
+
+  // 9. pause (user, 2026-12-10): only with a turn timer; the clocks stop, no
+  //    moves are taken, and play goes on once 3 people (or everyone here)
+  //    press play
+  {
+    const noTimer = setup(['h', 'h', 'b', 'b'], 'mp-pause0', 'quick');
+    noTimer.clients.forEach((c, i) => c && noTimer.ref.connect(i));
+    noTimer.ref.started = true;
+    noTimer.ref.receive(0, { t: 'pause' });
+    check(!noTimer.ref.paused && noTimer.ref.view(0).canPause === false, 'no pause without a turn timer');
+
+    let pausedOnce = false, resumedAt = 0, pausedAt = 0, actsWhilePaused = 0;
+    const { ref, clients } = setup(['h', 'h', 'h', 'h'], 'mp-pause', 'quick', { turnMs: 60000 });
+    const recv = ref.receive.bind(ref);
+    ref.receive = function (p, msg) { if (msg.t === 'act' && ref.paused) actsWhilePaused++; recv(p, msg); };
+    let stepsWhilePaused = 0;
+    const onEv = ref._onEvent.bind(ref);
+    ref._onEvent = function (type, data, game) { if (ref.paused && type !== 'deal') stepsWhilePaused++; return onEv(type, data, game); };
+    clients[1].onState = function (v) {
+      if (!pausedOnce && v.prompt && v.prompt.kind === 'discard' && v.canPause) {
+        pausedOnce = true;
+        ref.receive(1, { t: 'pause' });
+        pausedAt = Date.now();
+        const v1 = ref.view(2), prompt = ref.prompts[1];
+        check(v1.paused && v1.paused.by === 1 && v1.paused.need === 3, 'everyone sees who paused and that 3 must press play');
+        check(prompt && prompt.timer === null, 'the paused turn clock is stopped');
+        setTimeout(() => {
+          ref.receive(1, { t: 'play' }); ref.receive(2, { t: 'play' });
+          check(!!ref.paused && ref.view(0).paused.ready.length === 2, 'two presses are not enough');
+          setTimeout(() => {
+            ref.receive(3, { t: 'play' });
+            resumedAt = Date.now();
+            check(!ref.paused && (ref.prompts[1] ? ref.prompts[1].timer !== null : actsWhilePaused > 0), 'the third press resumes: the held move is played, or the clock restarts');
+          }, 30);
+        }, 30);
+      }
+    };
+    clients.forEach((c, i) => ref.connect(i));
+    const sum = await ref.run();
+    check(pausedOnce && resumedAt - pausedAt >= 50 && sum.hands === 1, `paused game resumes and finishes (${resumedAt - pausedAt} ms paused)`);
+    check(actsWhilePaused > 0 && stepsWhilePaused === 0, `a move on its way when the pause came is kept, and the game waits (${actsWhilePaused} moves, ${stepsWhilePaused} steps while paused)`);
+
+    // with two people, both must press play; someone leaving lowers the count
+    const two = setup(['h', 'h', 'b', 'b'], 'mp-pause2', 'quick', { turnMs: 60000 });
+    two.clients.forEach((c, i) => c && two.ref.connect(i));
+    two.ref.started = true;
+    two.ref.receive(0, { t: 'pause' });
+    check(two.ref.view(0).paused.need === 2, 'with two people both must press play');
+    two.ref.receive(0, { t: 'play' });
+    check(!!two.ref.paused, 'one press of two is not enough');
+    two.ref.disconnect(1);
+    check(!two.ref.paused, 'when the other person leaves, the one press is enough');
+  }
+
   // 6. house rules reach the referee's match
   {
     const { ref } = setup(['h', 'b', 'b', 'b'], 'mp-house', 'quick', { house: { min_fan: 1, kong_fan: true } });

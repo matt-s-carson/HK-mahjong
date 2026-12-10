@@ -72,6 +72,8 @@
     // points
     var tab = r.points_at_fan_limit_10 || {};
     var ks = Object.keys(tab).map(Number).sort(function (a, b) { return a - b; });
+    // only the rows a win can reach (1 and 2 fan pay 2 and 4 points since 2026-12-10)
+    if (ks.some(function (k) { return k <= minFan; })) ks = ks.filter(function (k) { return k >= minFan; });
     var sd = H && H.selfDrawPay ? H.selfDrawPay(r) : 2;
     var half = (r.payout_scheme || 'full_gun') === 'half_gun';
     html += '<h3>What a win pays</h3><p>Fan sets the base points; ' + cap + ' fan or more is the limit and pays the same as ' + cap + '. ' +

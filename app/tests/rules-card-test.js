@@ -53,7 +53,9 @@ html = RC.html(OFF);
 check(html.indexOf('Voided suit (house rule)') < 0 && html.indexOf('Seven pairs (house rule)') < 0 &&
   html.indexOf('Jade, ruby and pearl dragon') < 0 && html.indexOf('Kongs (house rule)') < 0, 'house rules left out when off');
 check(html.indexOf('at least <b>1 fan</b>') >= 0 && html.indexOf('(house rule; the standard minimum is 3)') >= 0, '1-fan minimum shown as a house rule');
-check(html.indexOf('a win below 3 fan pays nothing') >= 0, 'says that wins under the points table pay nothing');
+check(html.indexOf('pays nothing.</p>') < 0 || html.indexOf('a win below') < 0, 'no "pays nothing" note now that 1 and 2 fan have points');
+check(/<th class="n">1<\/th><th class="n">2<\/th>/.test(html) && /<td class="n">2<\/td><td class="n">4<\/td>/.test(html), 'at a 1-fan minimum, 1 fan pays 2 and 2 fan pays 4');
+check(!/<th class="n">1<\/th>/.test(RC.html(ALL_ON)), 'at the standard 3-fan minimum the table starts at 3 fan');
 
 html = RC.html(ALL_ON, 'howto');
 check(/class="rtab on" data-tab="howto"/.test(html), 'How to Play tab selectable');
