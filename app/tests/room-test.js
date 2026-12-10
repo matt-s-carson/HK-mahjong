@@ -62,11 +62,12 @@ function botAnswer(bot, ses, req) {
 }
 
 /** A player page: a RemoteSession played by a bot. */
-function page(seed, sendFn) {
+function page(seed, sendFn, opts) {
   let bot = null, lastId = 0;
   const ses = new RemoteSession({ rules: RULES, send: (m) => sendFn(m), onUpdate: (s, msg) => {
     if (msg.t !== 'state') return;
-    while (s.unackedHand()) s.ack();
+    if (opts && opts.onState) opts.onState(s, msg);
+    while (s.unackedHand() && !(opts && opts.noAck)) s.ack();
     const req = s.request();
     if (bot === null && s.human !== null) bot = H.createBot(SPEC, new H.Rng(seed + ':bot:' + s.human), RULES);
     if (req && req.id !== lastId) { lastId = req.id; s.answer(req, botAnswer(bot, s, req)); }
@@ -195,6 +196,39 @@ async function main() {
     await wait(100);
     check(s2.finished && gi.ses.isDone() && JSON.stringify(gi.ses.match.scores) === JSON.stringify(s2.scores), 'the second game at the table finished for the friend too');
     room.close(); gi.room.close();
+  }
+
+  // back-to-back games where the host starts the next game while a friend is
+  // still on the last end-of-hand screen (user's bug report 2026-12-10: the old
+  // game's final scores came back halfway through the next game)
+  {
+    const net = fakeNet();
+    let hostSes = null;
+    const quick = Object.assign({}, settings, { mode: 'quick' });
+    const room = new R.HostRoom({ net, name: 'H', settings: quick, rules: RULES, refereeOpts: { nextMs: 300 },
+      onLocal: (m) => later(() => hostSes.receive(copy(m))) });
+    hostSes = page('again-1', (m) => later(() => room.local(copy(m))));
+    const code = await room.open();
+    const g = {};
+    g.ses = page('again-1', (m) => g.room.send(m), { noAck: true });
+    g.room = new R.GuestRoom({ net, code, name: 'A', onGame: (m) => g.ses.receive(m) });
+    await g.room.connect();
+    await wait(50);
+    room.start('again-1');
+    const t0 = Date.now();
+    while (!hostSes.isDone() && Date.now() - t0 < 30000) await wait(10);
+    check(hostSes.isDone(), 'first game over (the friend has not left its last hand screen)');
+    room.newGame();
+    let stale = 0, game2 = false;
+    g.ses = page('again-2', (m) => g.room.send(m), { onState: (s, msg) => { if (msg.view.done && room.ref && !room.ref.done) stale++; } });
+    hostSes = page('again-2', (m) => later(() => room.local(copy(m))), { onState: (s, msg) => { if (msg.view.done && room.ref && !room.ref.done) stale++; } });
+    room.start('again-2');
+    room.ref.botDelayMs = 30;                  // long enough for the old game's wait to run out mid-game
+    const s2 = await room.done;
+    await wait(100);
+    check(stale === 0, `the old game never shows its end during the new one (${stale} stale messages)`);
+    check(s2.finished && g.ses.isDone() && JSON.stringify(g.ses.match.scores) === JSON.stringify(s2.scores), 'the new game finishes normally for the friend');
+    room.close(); g.room.close();
   }
 
   // a full table turns a 4th friend away; kick frees a seat

@@ -256,11 +256,16 @@
       return { kind: 'bot', type: b.type, difficulty: b.difficulty };
     });
     this.started = true;
-    this.ref = new REF.Referee(Object.assign({
+    var ref = this.ref = new REF.Referee(Object.assign({
       rules: this.opts.rules, house: st.house, mode: st.mode, seed: seed, seats: seats,
       claimMs: st.claimMs, turnMs: st.turnMs, coach: !!st.coach, botDelayMs: st.botDelayMs,
       claimMinMs: st.claimMinMs === undefined ? 1500 : st.claimMinMs,
       send: function (p, msg) {
+        // a finished game's referee can still wake up (its end-of-hand wait
+        // times out) after a new game started at the table: it must not reach
+        // anyone (user's bug report 2026-12-10: the old final scores came back
+        // halfway through the next game's hand)
+        if (self.ref !== ref) return;
         if (p === 0) { if (self.opts.onLocal) self.opts.onLocal(msg); }
         else if (self.conns[p]) self.conns[p].send(msg);
       }

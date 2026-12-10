@@ -572,7 +572,13 @@
     return (r.type === 'call' || (r.type === 'win' && !r.selfDraw && !r.robbing)) && r.tile === this.window.tile;
   };
 
-  Referee.prototype.stop = function () { this.stopped = true; };
+  Referee.prototype.stop = function () {
+    this.stopped = true;
+    // let a pending end-of-hand wait or pause finish now, without sending anything
+    this.send = function () {};
+    if (this.waitingNext) { var wn = this.waitingNext; this.waitingNext = null; this.timers.clearTimeout(wn.timer); wn.resolve(); }
+    if (this.paused) { var ps = this.paused; this.paused = null; ps.resolve(); }
+  };
 
   return { Referee: Referee, DEFAULT_SUB: DEFAULT_SUB };
 });
