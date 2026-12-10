@@ -757,12 +757,21 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     var kf = RULES.house_rules.kong_fan, nk = gp.melds.filter(function (m) { return m[0] === 'kong'; }).length;
     if (kf && kf.enabled && nk) parts.push([nk === 1 ? 'Kong' : nk + ' kongs', (kf.fan || 1) * nk, 'house rule']);
     for (var k = 27; k < 34; k++) if (gp.counts[k] >= 3) honour(k, 'in hand', 'pung');
+    // fan the hand keeps if it wins as it stands (user's screenshot 2026-12-10:
+    // the bar read 2 of 3 for a hand that wins at 3 with its missing suit)
+    var suits = {}, nsuit = 0;
+    for (var t = 0; t < 27; t++) if (gp.counts[t] > 0) suits[Math.floor(t / 9)] = 1;
+    gp.melds.forEach(function (m) { if (m[1] < 27) suits[Math.floor(m[1] / 9)] = 1; });
+    nsuit = Object.keys(suits).length;
+    var vs = RULES.house_rules.voided_suit;
+    if (vs && vs.enabled && nsuit === 2) parts.push(['Missing suit', vs.fan, 'if it stays']);
+    if (!gp.melds.length) parts.push(['Concealed hand', std.concealed_hand, 'if no sets are claimed']);
     var total = parts.reduce(function (a, p) { return a + p[1]; }, 0);
     return { total: total, parts: parts };
   }
   function extrasHtml(gp, game) {
     var x = extrasFan(gp, game), mf = RULES.table.min_fan;
-    return '<div class="fanbar" title="Fan you already have from extras: flowers and seasons, and pungs of dragons, your seat wind and the round wind (sets still in your hand marked). Hand patterns such as flushes, all pungs or self-draw are not counted here. You need ' + mf + ' fan to win.">' +
+    return '<div class="fanbar" title="Fan you already have from extras: flowers and seasons, and pungs of dragons, your seat wind and the round wind (sets still in your hand marked). The missing-suit and concealed-hand fan are counted while the hand still qualifies. Other hand patterns such as flushes, all pungs or self-draw are not counted here. You need ' + mf + ' fan to win.">' +
       'Fan from extras: <b>' + x.total + '</b> of ' + mf + ' needed' +
       (x.parts.length ? ' · ' + x.parts.map(function (p) { return esc(p[0]) + ' +' + p[1] + (p[2] ? ' <i>(' + p[2] + ')</i>' : ''); }).join(' · ') : '') + '</div>';
   }

@@ -26,7 +26,27 @@ x = extrasFan({ seat: 1, flowers: [34, 35, 36, 37], melds: [['pung', 30, false]]
 check(x.total === 2, 'all four flowers count 2 (not the seat flower too); North is no one\'s wind here: got ' + x.total + ' [' + labels(x) + ']');
 
 x = extrasFan({ seat: 3, flowers: [35], melds: [], counts: none }, { prevailing: 28 });
-check(x.total === 0 && x.parts.length === 0, 'an off-seat flower scores nothing, got ' + labels(x));
+check(x.total === 1 && labels(x) === 'Concealed hand +1 (if no sets are claimed)', 'an off-seat flower scores nothing; a concealed hand shows its 1 fan, got ' + labels(x));
+
+// user's screenshot 2026-12-10: White pung and 6-Dots kong out, 5-9 Bamboo and
+// two West in hand, three off-seat flowers: 2 from extras plus the missing suit
+// = 3, and a 4 or 7 Bamboo off a discard is a legal 3-fan win
+{
+  const R3 = JSON.parse(JSON.stringify(RULES));
+  R3.house_rules.kong_fan = { enabled: true, fan: 1 };
+  R3.house_rules.voided_suit.enabled = true; R3.table.min_fan = 3;
+  const f3 = new Function('H', 'RULES', 'RULES_FLOWERS', 'T', src.slice(a, b) + '; return extrasFan;')(H, R3, true, T);
+  const c3 = none.slice(); [22, 23, 24, 25, 26, 29, 29].forEach((k) => { c3[k]++; });
+  const melds = [['pung', 33, false], ['kong', 13, false]], flowers = [35, 39, 40];
+  x = f3({ seat: 0, flowers, melds, counts: c3 }, { prevailing: 27 });
+  check(x.total === 3 && /Missing suit \+1/.test(labels(x)), 'screenshot hand: bar shows 3 with the missing suit, got ' + x.total + ' [' + labels(x) + ']');
+  for (const t of [21, 24]) {
+    c3[t]++;
+    const s = H.score(c3, melds, H.makeCtx(t, { selfDraw: false, seat: 0, prevailing: 27, flowers }), R3);
+    c3[t]--;
+    check(s && s.fan === 3 && s.items.voided_suit === 1 && H.isLegalWin(s, R3), `screenshot hand wins on ${t} off a discard at 3 fan, got ${s && s.fan} ${s && JSON.stringify(s.items)}`);
+  }
+}
 
 // kong house rule on: +1 per kong on top (East kong, East seat, East round = 3)
 {
