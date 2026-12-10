@@ -52,7 +52,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   prefs.house = Object.assign({}, SS.normHouse(prefs.house, BASE_RULES), { kong_fan: true, voided_suit: true, seven_pairs: true, jade_dragons: true });
   // the host's table settings for online games (2026-12-09): claim window 10 s, no turn timer, coach off
   prefs.online = Object.assign({ claimMs: 10000, turnMs: 0, coach: false }, prefs.online || {});
-  var CLAIM_CHOICES = [5, 8, 10, 15, 20, 30], TURN_CHOICES = [0, 15, 20, 30, 45, 60, 90];
+  var CLAIM_CHOICES = [0, 5, 8, 10, 15, 20, 30], TURN_CHOICES = [0, 15, 20, 30, 45, 60, 90];
   function savePrefs() { store(PREF_KEY, prefs); }
 
   // ---------------------------------------------------------------- state
@@ -368,7 +368,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
   }
   function settingsLine(lb) {
     var st2 = lb.settings;
-    return esc(MODE_NAME[st2.mode] || st2.mode) + ' · ' + esc(houseSummary(st2.house)) + ' · claim window ' + Math.round(st2.claimMs / 1000) + ' s · ' +
+    return esc(MODE_NAME[st2.mode] || st2.mode) + ' · ' + esc(houseSummary(st2.house)) + ' · ' + (st2.claimMs ? 'claim window ' + Math.round(st2.claimMs / 1000) + ' s' : 'no claim timer') + ' · ' +
       (st2.turnMs ? 'turn timer ' + Math.round(st2.turnMs / 1000) + ' s' : 'no turn timer') + ' · coach ' + (st2.coach ? 'on' : 'off');
   }
 
@@ -404,7 +404,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
           return '<label><input type="radio" name="lmode" value="' + m[0] + '"' + (lb.settings.mode === m[0] ? ' checked' : '') + '> <span><b>' + m[1] + '</b><br><small>' + m[2] + '</small></span></label>';
         }).join('') + '</div>' +
         '<h3>Timing and help</h3>' +
-        '<label class="hrow">Claim window <select id="lClaim">' + CLAIM_CHOICES.map(function (n) { return '<option value="' + n * 1000 + '"' + (lb.settings.claimMs === n * 1000 ? ' selected' : '') + '>' + n + ' s</option>'; }).join('') + '</select></label>' +
+        '<label class="hrow">Claim window <select id="lClaim">' + CLAIM_CHOICES.map(function (n) { return '<option value="' + n * 1000 + '"' + (lb.settings.claimMs === n * 1000 ? ' selected' : '') + '>' + (n ? n + ' s' : 'Off (wait for everyone)') + '</option>'; }).join('') + '</select></label>' +
         '<label class="hrow">Turn timer <select id="lTurn">' + TURN_CHOICES.map(function (n) { return '<option value="' + n * 1000 + '"' + (lb.settings.turnMs === n * 1000 ? ' selected' : '') + '>' + (n ? n + ' s' : 'Off') + '</option>'; }).join('') + '</select></label>' +
         '<label class="hrow"><input type="checkbox" id="lCoach"' + (lb.settings.coach ? ' checked' : '') + '> Coach for everyone (each player sees it for their own hand only)</label>' +
         '<p class="help">The claim window is how long everyone gets to claim a discard; it ends early once all who can claim have answered. With a turn timer, a player who runs out of time has a bot make that move for them. Undo is off online.</p></div>' +

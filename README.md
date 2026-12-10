@@ -200,7 +200,7 @@ example hand is scored by the engine and must earn the item it shows).
 "waiting for" or highlight on a seat that could claim) and every discard pauses at least 1.5 s
 while two or more people play; a friend whose browser lost its seat key gets their away seat back
 by joining with the same name; a connection gets 30 s of silence before it counts as dropped, and
-the keep-alive pings run in a worker so a background tab keeps them going. In games with a turn
+the keep-alive pings run in a worker so a background tab keeps them going. In games with a turn or claim
 timer any person can pause (top-bar Pause); the clocks stop until 3 people, or everyone here if
 fewer, press Play.
 
@@ -246,3 +246,7 @@ Since 2026-12-08:
 round is exactly 4 hands, and a full game is 16. The old rule is `deal_rotation: dealer_keeps`,
 the default when the key is missing: the dealer keeps the deal on a dealer win or a wall game.
 Saves made before the change are refused (the rules hash changed).
+
+**Claim timer off (2026-12-10).** The host can set the claim window to Off in the lobby: each
+discard then waits until everyone who can claim it has answered (bots answer at once). With both
+timers off there is no Pause button.

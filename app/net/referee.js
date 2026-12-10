@@ -189,9 +189,14 @@
     this.window = w.open ? w : null;
     if (!this.window) return;
     w.done = new Promise(function (res) { w.resolve = res; });
+    if (!(this.claimMs > 0)) {
+      // no claim timer (host's choice, 2026-12-10): wait for everyone asked
+      w.timer = null;
+    } else {
     w.deadline = Date.now() + this.claimMs;
     if (this.paused) { w.timer = null; this.paused.window = this.claimMs; }      // its clock starts on play
     else w.timer = this.timers.setTimeout(function () { self._closeWindow(); }, this.claimMs);
+    }
     Object.keys(w.asked).forEach(function (k) {
       var p = +k, a = w.asked[p];
       self._setPrompt(p, { kind: 'claim', tile: tile, from: w.from, win: a.win, options: a.options, deadline: w.deadline });
@@ -438,7 +443,7 @@
   // Any person can pause a game that has a turn timer (user, 2026-12-10). The
   // clocks stop; play goes on once 3 people (or everyone here, if fewer) have
   // pressed play. Bots and people who are away do not count.
-  Referee.prototype.canPause = function () { return this.turnMs > 0 && this.started && !this.done; };
+  Referee.prototype.canPause = function () { return (this.turnMs > 0 || this.claimMs > 0) && this.started && !this.done; };
 
   Referee.prototype._need = function () {
     var n = 0;

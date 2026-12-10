@@ -218,11 +218,11 @@ async function main() {
   //    moves are taken, and play goes on once 3 people (or everyone here)
   //    press play
   {
-    const noTimer = setup(['h', 'h', 'b', 'b'], 'mp-pause0', 'quick');
+    const noTimer = setup(['h', 'h', 'b', 'b'], 'mp-pause0', 'quick', { claimMs: 0 });
     noTimer.clients.forEach((c, i) => c && noTimer.ref.connect(i));
     noTimer.ref.started = true;
     noTimer.ref.receive(0, { t: 'pause' });
-    check(!noTimer.ref.paused && noTimer.ref.view(0).canPause === false, 'no pause without a turn timer');
+    check(!noTimer.ref.paused && noTimer.ref.view(0).canPause === false, 'no pause with no timers on');
 
     let pausedOnce = false, resumedAt = 0, pausedAt = 0, actsWhilePaused = 0;
     const { ref, clients } = setup(['h', 'h', 'h', 'h'], 'mp-pause', 'quick', { turnMs: 60000 });
@@ -265,6 +265,41 @@ async function main() {
     check(!!two.ref.paused, 'one press of two is not enough');
     two.ref.disconnect(1);
     check(!two.ref.paused, 'when the other person leaves, the one press is enough');
+  }
+
+  // 10. claim timer off (host's choice, 2026-12-10): the window waits for
+  //     everyone asked, however long; no pause without any timer
+  {
+    let windows = 0, timed = 0, slow = 0;
+    const { ref, clients } = setup(['h', 'h', 'h', 'h'], 'mp-1', 'wind_round', { claimMs: 0 });
+    const open = ref._openWindow.bind(ref);
+    ref._openWindow = function (game, seat, tile) {
+      open(game, seat, tile);
+      if (ref.window) { windows++; if (ref.window.timer !== null) timed++; }
+    };
+    clients[2].onState = function (v) {
+    };
+    clients.forEach((c, i) => ref.connect(i));
+    check(ref.view(0).canPause === false, 'no pause with both timers off');
+    const sum = await ref.run();
+    const want = botsOnly('mp-1', 'wind_round');
+    check(windows > 0 && timed === 0, `claim windows open with no timer (${windows} windows)`);
+    check(JSON.stringify(sum.scores) === JSON.stringify(want.scores), 'with the claim timer off the match ends like the bots-only match');
+
+    // a person who takes their time: the window stays open until they answer
+    const two = setup(['h', 'h', 'b', 'b'], 'mp-slow', 'quick', { claimMs: 0, clientOpts: [{ silentClaims: true }, { silentClaims: true }] });
+    two.clients.forEach((c, i) => c && two.ref.connect(i));
+    const run = two.ref.run();
+    let waited = 0;
+    for (let i = 0; i < 400 && !(two.ref.window && !two.ref.window.closed); i++) await new Promise((r) => setTimeout(r, 5));
+    if (two.ref.window && !two.ref.window.closed) {
+      await new Promise((r) => setTimeout(r, 200));
+      waited = two.ref.window.closed ? 0 : 1;
+    }
+    check(waited === 1, 'with no claim timer, an unanswered claim keeps the window open');
+    two.ref.stop();
+    if (two.ref.window && !two.ref.window.closed) two.ref._closeWindow();
+    await run.catch(() => {});
   }
 
   // 6. house rules reach the referee's match
