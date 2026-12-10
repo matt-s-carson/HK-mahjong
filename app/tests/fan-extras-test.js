@@ -46,6 +46,21 @@ check(x.total === 1 && labels(x) === 'Concealed hand +1 (if no sets are claimed)
     c3[t]--;
     check(s && s.fan === 3 && s.items.voided_suit === 1 && H.isLegalWin(s, R3), `screenshot hand wins on ${t} off a discard at 3 fan, got ${s && s.fan} ${s && JSON.stringify(s.items)}`);
   }
+  // the game offers that win on a discard from every seat, not only the
+  // player on the left who could also chow it (user, 2026-12-10)
+  require(path.join(__dirname, '..', 'engine', 'hkmj-bots.js'));
+  const spec = { type: 'ev', difficulty: 0 };
+  const m = new H.Match({ rules: R3, mode: 'quick', seed: 'fx', players: [spec, spec, spec, spec] });
+  m.steps().next();
+  const g = m.game, me = g.players[0];
+  me.counts = c3.slice(); me.melds = melds.map((x) => x.slice()); me.flowers = flowers.slice(); me.seat = 0;
+  g._refreshWaits(me);
+  let offers = 0;
+  for (let from = 1; from < 4; from++) for (const t of [21, 24]) {
+    const o = g.claimOptions(from, t, false).find((x) => x.seat === 0);
+    if (o && o.win && o.win.fan === 3) offers++;
+  }
+  check(offers === 6, `screenshot hand: the 3-fan win on 4 or 7 Bamboo is offered from all three seats (${offers}/6)`);
 }
 
 // kong house rule on: +1 per kong on top (East kong, East seat, East round = 3)
