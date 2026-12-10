@@ -355,6 +355,7 @@
     var pdef = ad.progress_default;
     this.progDefault = [pdef.draw, pdef.pung, pdef.chow];
     this.firstStepPower = ad.first_step_power === undefined ? 1.0 : +ad.first_step_power;
+    this.hardGaps = !!ad.hard_gaps;
     this.typical = ad.typical_wait;
     this.legalTsumo = ad.legal_share_self_draw;
     this.legalRon = ad.legal_share_discard;
@@ -421,6 +422,54 @@
    *  family (hands that have just arrived at that distance): the fitted row if
    *  it has enough records, else the pooled concealed or open row (CONC|d,
    *  OPEN|d), else the config default. Claims are 0 for concealed plans. */
+  /** Steps the plan can only take with tiles of a few specific kinds (forced
+   *  honour pungs; pung-only plans with no spare candidates): [[draw mass,
+   *  claim mass]] in the order expected, the likeliest kind first, kinds
+   *  growing in parallel (estimator.py hard_needs, 2026-12-10 chase study). */
+  Estimator.hardNeeds = function (plan, c, melds, ctx) {
+    if (plan.kind !== 'std') return [];
+    var queues = [], melded = {}, i, k;
+    melds.forEach(function (m) { if (m[0] !== 'chow') melded[m[1]] = true; });
+    plan.forced.forEach(function (f) {
+      if (melded[f]) return;
+      var have = Math.min(c[f], 3), q = [];
+      for (i = 0; i < 3 - have; i++) q.push([Math.max(0, ctx.unseen[f] - i), have + i === 2]);
+      if (q.length) queues.push(q);
+    });
+    if (plan.mode === MODE_PUNGS) {
+      var pairs = [], singles = [], sets = melds.length + plan.forced.length;
+      for (k = 0; k < N_KINDS; k++) {
+        if (!c[k] || plan.forced.indexOf(k) >= 0 || !plan.allowsKind(k)) continue;
+        if (c[k] >= 3) sets++;
+        else if (c[k] === 2) pairs.push(ctx.unseen[k]);
+        else singles.push(ctx.unseen[k]);
+      }
+      var desc = function (a, b) { return b - a; };
+      pairs.sort(desc); singles.sort(desc);
+      var want = Math.max(0, 4 - sets);
+      if (pairs.length) pairs.pop();            // the scarcest pair stays the eye
+      else if (singles.length) queues.push([[singles.shift(), false]]);
+      if (pairs.length + singles.length <= want) {
+        pairs.forEach(function (u) { queues.push([[u, true]]); });
+        singles.forEach(function (u) { queues.push([[u, false], [Math.max(0, u - 1), true]]); });
+      }
+    }
+    var steps = [];
+    while (queues.length) {
+      var draw = 0, claim = 0, best = 0;
+      for (i = 0; i < queues.length; i++) {
+        var h = queues[i][0];
+        draw += h[0];
+        if (h[1]) claim += h[0];
+        if (h[0] > queues[best][0][0]) best = i;
+      }
+      steps.push([draw, claim]);
+      queues[best].shift();
+      queues = queues.filter(function (q) { return q.length; });
+    }
+    return steps;
+  };
+
   Estimator.prototype.typicalProgress = function (plan, d) {
     var k = Math.min(d, PROGRESS_MAX_D);
     var row = this.progress[plan.family + '|' + k];
@@ -566,6 +615,17 @@
         rn = w * Math.min(lr[i], Math.max(this.atLeast(qs, missing), lr[lr.length - 1] * RARE_FAN_SHARE));
       }
     }
+    var hard = [];
+    if (s > 0 && this.hardGaps) {
+      // the scarcest specific tiles fill the last slots: the winning tile, then
+      // the steps just before it (estimator.py)
+      hard = Estimator.hardNeeds(plan, c, melds, ctx);
+      hard = hard.slice(Math.max(0, hard.length - (s + 1)));
+      if (hard.length) {
+        var uw = hard[hard.length - 1][0], tw = this._typicalWait(plan);
+        if (uw < tw) { ts *= uw / tw; rn *= uw / tw; }
+      }
+    }
     var pWin = 1.0 - (1.0 - ts / total) * Math.pow(1.0 - b * rn / total, 3);
     // After a pung or chow the first turn has no draw of our own.
     var pWinFirst = ctx.skipDraw ? 1.0 - Math.pow(1.0 - b * rn / total, 3) : pWin;
@@ -581,6 +641,10 @@
           // shrink the own draw rate toward the typical rate (estimator.py)
           var typ = this.typicalProgress(plan, d)[0];
           if (typ > 0 && pd > 0) pd = typ * Math.pow(pd / typ, this.firstStepPower);
+        }
+        else if (d < hard.length) {
+          var hs = hard[hard.length - 1 - d];
+          pd = hs[0] / total; pp = plan.concealed ? 0.0 : b * hs[1] / total; pc = 0.0;
         }
         else { var tp = this.typicalProgress(plan, d); pd = tp[0]; pp = b * tp[1]; pc = b * tp[2]; }
         var noClaim = Math.pow(1.0 - pp, 3) * (this.chowLeftOnly ? 1.0 - pc : Math.pow(1.0 - pc, 3));

@@ -220,6 +220,31 @@ Effect on play after the stress-test fixes (held-out walls, 2,000 hands): EV bot
 
 Before those fixes: win-chance bots tie about 8.2% of hands (was 16.2%). On the held-out walls, EV bots tie 20.2% (14.1% before the 2026-12-04 fixes to claims and payouts, 22.6% before the recalibration), with mean fan 5.61 and 177 points per win (was 150). They claim 6.7 times per hand across the table. More wall games is the price of no longer opening a hand for a chow it already holds, and of valuing bigger hands properly. The 10,000-hand summaries in `results/table` and `results/ev/run_a` predate this change.
 
+### Scarce-tile steps (2026-12-10, chase study)
+
+The chase study (`chase.py`, `results/chase`) showed that distance hides scarcity: a jade hand 2 steps away completes about 2% of the time with no Green dragons, 11% with one, 35% with two and 60% with three, but the estimate read 29-50% for all four. Only the first step used the hand's own live tiles; every later step used the family's typical pace, which averages hands short of honours with hands that are not.
+
+`Estimator.hard_needs` (mirrored as `Estimator.hardNeeds` in hkmj-bots.js) lists the steps that only a few specific kinds can fill: the plan's forced honour pungs (jade's dragon, value-honour plans, great three dragons), and for pung-only plans the pairs and singles that must grow when there are no spare candidates. Kinds grow in parallel, so each step's pace is the live copies of every kind still short; the likeliest is taken first and the scarcest are left for the last steps. With `adaptive.hard_gaps: true` these paces replace the typical pace for the last steps of the chain, and the winning tile's wait is capped by the last kind's live copies. A dead Green now makes jade read 0. Plain hands (no forced kinds, chows allowed) are unchanged. Tests: `tests/test_hard_gaps.py`.
+
+All four table sets were refitted on top (`results/std1210`, `minfan1h`, `minfan2h`, `kong3h`; win tables 3 × 1000 hands, EV tables 3 × 1000 continued from the previous sets, held-out 2000 hands each: std1210 21.7% predicted vs 21.8% won, minfan1h 22.4/22.0, minfan2h 21.3/22.2, kong3h 21.2/21.3), and the any-target blend was refitted (`results/blend3`, 7 × 80 games).
+
+Coach on the chase study's starting hands (South, 18 turns left), before → after, against how often a committed chaser completed the hand:
+
+| Hand | Steps | Held | Chaser | Before | After |
+|---|---|---|---|---|---|
+| Jade | 2 | 0 greens | 2% | 29% | 20% |
+| Jade | 2 | 1 green | 11% | 45% | 22% |
+| Jade | 2 | 3 greens | 60% | 50% | 64% |
+| Jade | 3 | 0 greens | 1% | 31% | 12% |
+| Great three dragons | 3 | 6 dragons | 11% | 31% | 11% |
+| Great three dragons | 2 | 9 dragons | 36% | 46% | 47% |
+
+Both directions move the right way: honour-short hands read much lower, and hands that already hold their honours read higher. Hands short of one honour still read high in absolute terms (the correction curve is per family, fitted on natural play, where such hands are rare). The chase numbers are a committed chaser's completion rate, not exactly the coach's quantity (the chance to win the hand playing toward the target), so they are a guide to ordering more than level.
+
+Honour-light hands: on the held-out natural games each family reads within about 3 points of its actual win rate (std1209c, before this change: half flush 17.7% vs 18.3%, all chows 24.2/23.1, full flush 19.4/22.5), with one clear exception, all pungs (20.5% predicted vs 12.5% won), whose pung-only steps need specific tiles but usually have spare candidates, so this change leaves them alone. Flushes built from many suit tiles read low in the chase study (full flush 1 step: 72% vs 85%), which is a flexibility effect, not scarcity.
+
+Known gaps after the refit: hand 17 (estimator-test): passing keeps a ready hand that cannot reach 3 fan (0%), while the chow leaves a hand one step away with the rare-luck allowance (0.9%), so the EV bot takes a pointless chow; the check now only requires the chow to be credited under 1.5%. Hand 25: the target alone now reads 20.5% and the blend adds 1.3 points (21.8% vs 26.2% in replays).
+
 ## 3. Decisions (`bots/adaptive_bot.py`)
 
 - **Discard**: score every candidate discard by its best target's estimate. Ties go to shorter distance, then higher fan. Only targets within one step of the closest get a full estimate.

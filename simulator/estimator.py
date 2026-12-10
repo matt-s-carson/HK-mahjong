@@ -26,7 +26,7 @@ import math
 import os
 import re
 
-from hand import INF, MODE_CHOWS, relevant_kinds, is_complete, value_honors
+from hand import INF, MODE_CHOWS, MODE_PUNGS, relevant_kinds, is_complete, value_honors
 from scoring import Ctx, score, _flower_items
 
 # Share of the typical legal-win rate kept when a hand that is not ready yet
@@ -265,6 +265,7 @@ class Estimator:
         pdef = ad["progress_default"]
         self.prog_default = [pdef["draw"], pdef["pung"], pdef["chow"]]
         self.first_step_power = float(ad.get("first_step_power", 1.0))
+        self.hard_gaps = bool(ad.get("hard_gaps", False))
         self.typical = ad["typical_wait"]
         self.legal_tsumo = ad["legal_share_self_draw"]
         self.legal_ron = ad["legal_share_discard"]
@@ -373,6 +374,58 @@ class Estimator:
                             chow += u
                             break
         return draw, pung, chow
+
+    @staticmethod
+    def hard_needs(plan, c, melds, ctx):
+        """Steps the plan can only take with tiles of a few specific kinds
+        (2026-12-10, chase study: a jade hand with 0 greens almost never
+        completes, whatever its distance). Covers the plan's forced honour
+        pungs and, for pung-only plans with no spare candidates, the pairs
+        and singles that must grow into pungs (the pair kept as the eye needs
+        nothing).
+
+        Returns [(draw mass, claim mass)] in the order the steps are expected
+        to happen: several kinds can grow in parallel, so a step's mass is
+        the live copies of every kind still short (the next tile of each);
+        claim mass counts kinds whose next tile turns a held pair into a
+        pung. The likeliest kind is taken first each time, so later steps
+        are the scarce ones."""
+        if plan.kind != "std":
+            return []
+        queues = []                       # per kind: [(live copies, makes pung)]
+        melded = {kd for (mt, kd, _) in melds if mt != "chow"}
+        for f in plan.forced:
+            if f in melded:
+                continue
+            have = min(c[f], 3)
+            q = [(max(0, ctx.unseen[f] - i), have + i == 2) for i in range(3 - have)]
+            if q:
+                queues.append(q)
+        if plan.mode == MODE_PUNGS:
+            forced = set(plan.forced)
+            ks = [k for k in range(34) if c[k] and k not in forced and plan.allows_kind(k)]
+            sets = len(melds) + len(forced) + sum(1 for k in ks if c[k] >= 3)
+            pairs = sorted((ctx.unseen[k] for k in ks if c[k] == 2), reverse=True)
+            singles = sorted((ctx.unseen[k] for k in ks if c[k] == 1), reverse=True)
+            want = max(0, 4 - sets)
+            if pairs:
+                pairs.pop()                       # the scarcest pair stays the eye
+            elif singles:
+                queues.append([(singles.pop(0), False)])
+            if len(pairs) + len(singles) <= want:
+                # No spare candidates: each must grow (with spares, whichever
+                # grows first will do, so no kind is a bottleneck).
+                queues += [[(u, True)] for u in pairs]
+                queues += [[(u, False), (max(0, u - 1), True)] for u in singles]
+        steps = []
+        while queues:
+            draw = sum(q[0][0] for q in queues)
+            claim = sum(q[0][0] for q in queues if q[0][1])
+            steps.append((draw, claim))
+            best = max(queues, key=lambda q: q[0][0])
+            best.pop(0)
+            queues = [q for q in queues if q]
+        return steps
 
     def typical_progress(self, plan, d):
         """(draw, pung, chow) useful fractions per turn for a hand at distance
@@ -516,6 +569,17 @@ class Estimator:
                                                      self.legal_tsumo[-1] * RARE_FAN_SHARE))
                 rn = w * min(self.legal_ron[i], max(self.at_least(qs, missing),
                                                    self.legal_ron[-1] * RARE_FAN_SHARE))
+        hard = []
+        if s > 0 and self.hard_gaps:
+            # The scarcest specific tiles fill the last slots: the winning
+            # tile first, then the steps just before it (see hard_needs).
+            hard = self.hard_needs(plan, c, melds, ctx)[-(s + 1):]
+            if hard:
+                u = hard[-1][0]                   # the winning tile's live copies
+                w = self._typical_wait(plan)
+                if u < w:
+                    ts *= u / w
+                    rn *= u / w
         p_win = 1.0 - (1.0 - ts / total) * (1.0 - b * rn / total) ** 3
         # After a pung or chow the next turn has no draw of our own (the claim
         # took its place): only opponents' discards can move or finish the
@@ -539,6 +603,11 @@ class Estimator:
                     typ = self.typical_progress(plan, d)[0]
                     if typ > 0 and pd > 0:
                         pd = typ * (pd / typ) ** self.first_step_power
+                elif d < len(hard):
+                    hu, hclaim = hard[-1 - d]
+                    pd = hu / total
+                    pp = 0.0 if plan.concealed else b * hclaim / total
+                    pc = 0.0
                 else:
                     pd, pp, pc = self.typical_progress(plan, d)
                     pp, pc = b * pp, b * pc

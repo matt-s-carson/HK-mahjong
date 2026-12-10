@@ -129,7 +129,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       '<div class="field"><h3>Opponents</h3><div class="bots">' + bots + '</div>' +
       '<p class="help">' + BOT_TYPES.map(function (t) { return '<b>' + t[1] + ':</b> ' + t[2]; }).join('<br>') + '</p>' +
       '<p class="help"><b>Difficulty</b> is judgement noise: 0 plays the exact simulator bot; 1–3 make it more human (looser estimates, about 3% of good claims missed). Bots never turn down a win.</p></div></div>' +
-      '<div class="btns"><button class="secondary" id="statsBtn2">Your stats</button>' +
+      '<div class="btns"><button class="secondary" id="rulesBtn2">Scoring and rules</button><button class="secondary" id="statsBtn2">Your stats</button>' +
       (st.ses && !st.ses.isDone() ? '<button class="secondary" id="backBtn">Back to the game</button>' : '') +
       '<button class="primary" id="startBtn">' + (save ? 'Start a new game' : 'Start') + '</button></div>');
     $('startBtn').onclick = function () {
@@ -141,6 +141,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     if ($('dropBtn')) $('dropBtn').onclick = function () { if (confirm('Discard the saved game?')) { clearSave(); if (st.ses) st.ses = null; showSetup(); } };
     if ($('backBtn')) $('backBtn').onclick = function () { hideCard(); runLoop(); };
     $('statsBtn2').onclick = function () { showStats(showSetup); };
+    $('rulesBtn2').onclick = function () { readSetup(); showRules(SS.rulesWith(BASE_RULES, prefs.house), 'scoring', showSetup); };
     $('hostBtn').onclick = function () { readSetup(); hostOnline(); };
     $('joinBtn').onclick = function () {
       readSetup();
@@ -982,6 +983,10 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       if (prefs.coach && st.prompt) runCoach();
       else renderMe();
     };
+    $('rulesBtn').onclick = function () {
+      if (st.pending) commitPending();
+      showRules(RULES, 'scoring', function () { hideCard(); });
+    };
     $('statsBtn').onclick = function () {
       if (st.pending) commitPending();
       showStats(function () { hideCard(); });
@@ -1167,6 +1172,16 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       $('leaveT').onclick = function () { store(MP_KEY, null); history.replaceState(null, '', location.pathname); st.ses = null; showSetup(); };
     }
     $('setupBtn').onclick = function () { st.ses = null; showSetup(); };
+  }
+
+  // ---------------------------------------------------------------- scoring and how-to-play card
+  /** Scoring (default) and How to Play tabs for these rules (ui/rules.js). */
+  function showRules(rules, tab, back) {
+    showCard(window.HKMJ_RULESCARD.html(rules, tab));
+    $('card').querySelectorAll('.rtab').forEach(function (b) {
+      b.onclick = function () { showRules(rules, b.getAttribute('data-tab'), back); };
+    });
+    $('rulesClose').onclick = function () { back(); };
   }
 
   // ---------------------------------------------------------------- lifetime stats card

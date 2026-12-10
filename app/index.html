@@ -42,7 +42,7 @@
   /* ---------- layout ---------- */
   .topbar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--panel-strong); flex-wrap: wrap; }
   .topbar h1 { font-size: 17px; margin: 0; letter-spacing: .3px; }
-  .topbar .round { color: var(--muted); }
+  .topbar .round { color: var(--muted); flex: 1 1 0; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .topbar .scores { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; align-items: center; }
   .chip { background: var(--panel); border-radius: 999px; padding: 3px 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .chip.me { outline: 1px solid var(--accent); }
@@ -136,6 +136,15 @@
   .card details { margin-top: 14px; }
   .card summary { cursor: pointer; color: var(--card-muted); }
   .card .reveal { display: grid; grid-template-columns: 70px 1fr; gap: 8px 10px; align-items: center; margin-top: 8px; }
+  /* scoring and how-to-play card (ui/rules.js) */
+  .card .rtabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--card-line); }
+  .card .rtab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; font: inherit; font-weight: 600; color: var(--card-muted); cursor: pointer; }
+  .card .rtab.on { color: var(--card-ink); border-bottom-color: #1f7a3a; }
+  .card .rtable td { vertical-align: top; }
+  .card .rtable.pts td, .card .rtable.pts th { padding: 4px 6px; }
+  .card .rdesc { color: var(--card-muted); font-size: 13px; margin-top: 2px; }
+  .card .rex { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .card .rbody ul { margin: 4px 0 4px 20px; padding: 0; color: var(--card-muted); }
   .card .btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
   .primary { background: #1f5b47; color: #fff; border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; }
   .secondary { background: none; color: var(--card-ink); border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 16px; }
@@ -239,6 +248,7 @@
     <h1>HK Mahjong</h1>
     <span class="round" id="roundInfo"></span>
     <div class="scores" id="scores"></div>
+    <button class="linkbtn" id="rulesBtn" title="What scores fan, and how to play">Scoring</button>
     <button class="linkbtn" id="statsBtn" title="Your lifetime stats">Stats</button>
     <button class="linkbtn" id="newGameBtn" title="Start a new game">New game</button>
   </header>
@@ -275,6 +285,7 @@
 <script src="ui/tiles.js"></script>
 <script src="ui/coach.js"></script>
 <script src="ui/stats.js"></script>
+<script src="ui/rules.js"></script>
 <script src="net/referee.js"></script>
 <script src="net/client.js"></script>
 <script src="net/room.js"></script>

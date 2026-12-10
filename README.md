@@ -188,6 +188,16 @@ well counted it twice). The winner collects 3 x base. The EV bot's value model u
 `H.winnerTake` in the engine). All four table sets were refitted under the new payment on
 2026-12-08/09 (standard: `simulator/results/std1209c`; see `simulator/DESIGN.md` section 6).
 
+**Scoring and How to Play (2026-12-10).** A Scoring button in the top bar (and "Scoring and
+rules" on the start screen) opens a popup on the Scoring tab: what each hand and bonus is worth,
+with example hands, built from the current game's rules and house rules (`app/ui/rules.js`). The
+How to Play tab next to it explains the game. Test: `node app/tests/rules-card-test.js` (every
+example hand is scored by the engine and must earn the item it shows).
+
+**Scarce tiles in the win chance (2026-12-10).** Steps that need specific scarce tiles (a jade
+hand's Green dragons, value-honour pungs) use those tiles' live copies; all table sets refitted
+(`simulator/results/std1210`, `minfan1h`, `minfan2h`, `kong3h`; see `simulator/DESIGN.md` section 2).
+
 **End-of-hand screen (2026-12-09).** The winning hand is shown split into its sets, in suit
 order with the pair last, and the highlighted winning tile sits inside the set it completed
 (`winGroups` in `app/ui/session.js`; test `node app/tests/win-groups-test.js`). Saves made before the change are refused (the rules hash changed).

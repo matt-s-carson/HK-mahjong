@@ -235,10 +235,11 @@
     // tables), and with the tables refitted for single self-draw payments none
     // turned up in 4000 hands at the 3-fan minimum (2026-12-09). At a 1-fan
     // minimum more robs are legal wins (3 in 1500 hands), so the search plays
-    // there. The minimum fan does not affect tile accounting.
+    // there (seed 58 since the scarce-tile refit of 2026-12-10). The minimum
+    // fan does not affect tile accounting.
     var RULES_ROB = JSON.parse(JSON.stringify(RULES));
     RULES_ROB.table.min_fan = 1;
-    suite('Engine: a win by robbing a kong keeps all 144 tiles accounted for (gambler hands at a 1-fan minimum, first seed that robs a kong)', [1180], function (known) {
+    suite('Engine: a win by robbing a kong keeps all 144 tiles accounted for (gambler hands at a 1-fan minimum, first seed that robs a kong)', [58], function (known) {
       var order = [known];
       for (var i = 0; i < 4000; i++) if (i !== known) order.push(i);
       for (var j = 0; j < order.length; j++) {
@@ -247,7 +248,7 @@
         m.play();
         var h = m.hands[0];
         if (!(h.items && h.items.robbing_kong)) continue;
-        if (order[j] !== known) log('  robbed kong found at seed tie-gambler-' + order[j] + ' (update the known seed)');
+        if (order[j] !== known && typeof console !== 'undefined') console.log('      robbed kong found at seed tie-gambler-' + order[j] + ' (update the known seed)');
         return m.game.conservation() === 144 ? null : 'seed tie-gambler-' + order[j] + ': conservation ' + m.game.conservation();
       }
       return 'no robbed kong in 4000 gambler hands';

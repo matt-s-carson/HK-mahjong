@@ -121,6 +121,9 @@ adaptive:
   first_step_power: 0.5      # first step's draw rate = typical x (own / typical)^0.5 (2026-12-04):
                              # on 252 replay positions 1.0 left 48 picks further from ready than
                              # needed after a refit, 0.5 left none (wrong-way pairs 14.0% -> 10.8%)
+  hard_gaps: true            # steps that need specific scarce tiles (forced honour pungs; pung-only
+                             # plans with no spare pairs) use those tiles' live copies, not the
+                             # family's typical pace (2026-12-10, chase study; see DESIGN.md)
   progress_default:          # useful fraction of unseen tiles per turn at later steps, by distance 1..6;
                              # used only until calibration fits a progress table (see DESIGN.md)
     draw: [0.15, 0.22, 0.3, 0.38, 0.45, 0.5]
@@ -138,7 +141,7 @@ adaptive:
   opp_hazard_meld_mult: [1.0, 1.4, 2.0, 3.0, 4.0]
   switch_margin_rel: 0.10    # hysteresis: a new target must beat the current one by 10%...
   switch_margin_abs: 0.005   # ...and by 0.5 pp
-  calibration_file: results/std1209c/calibration.json   # used if present; identity otherwise
+  calibration_file: results/std1210/calibration.json   # used if present; identity otherwise
   safety:
     enabled: false           # OFF (user decision 2026-12-02): withholding raised ties ~3 pp
                              # and blocked 3 of 368 threat winning tiles. Kept for a later
@@ -177,5 +180,5 @@ ev:
   switch_margin_rel: 0.10
   switch_margin_points: 0.5
   decline_win: false         # variant: decline a sure win to play for more (off)
-  calibration_P: results/std1209c/ev/calib_P_A.json
-  calibration_V: results/std1209c/ev/calib_V_A.json
+  calibration_P: results/std1210/ev/calib_P_A.json
+  calibration_V: results/std1210/ev/calib_V_A.json

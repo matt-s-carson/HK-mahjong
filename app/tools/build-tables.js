@@ -8,9 +8,9 @@ const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SOURCES = {
-  standard_P: 'simulator/results/std1209c/calibration.json',   // standard bot, policy WIN (single self-draw payments: refit 2026-12-09, see DESIGN.md section 6)
-  ev_P: 'simulator/results/std1209c/ev/calib_P_A.json',        // EV bot, policy EV-A
-  ev_V: 'simulator/results/std1209c/ev/calib_V_A.json'         // EV bot, policy EV-A
+  standard_P: 'simulator/results/std1210/calibration.json',   // standard bot, policy WIN (scarce-tile steps: refit 2026-12-10, see DESIGN.md section 2)
+  ev_P: 'simulator/results/std1210/ev/calib_P_A.json',        // EV bot, policy EV-A
+  ev_V: 'simulator/results/std1210/ev/calib_V_A.json'         // EV bot, policy EV-A
 };
 
 function entry(rel) {
@@ -38,8 +38,8 @@ for (const [name, rel] of Object.entries(SOURCES)) out[name] = entry(rel);
 // folder, e.g. minfan2b, and is switched in here once its held-out check is better)
 // minfan2c, kong3c: refit 2026-12-08, continued from an earlier fit with 3
 // pooled passes (held-out 21.7% vs 22.1% won and 21.2% vs 21.6%)
-// *p folders: refit 2026-12-09 for single self-draw payments (held-out minfan1p 21.9% vs 22.1% won, minfan2p 20.6% vs 21.1%, kong3p 20.1% vs 21.5%)
-const VARIANTS = { minfan1: 'minfan1p', minfan2: 'minfan2p', kong3: 'kong3p' };
+// *h folders: refit 2026-12-10 for scarce-tile steps (held-out minfan1h 22.4% predicted vs 22.0% won, minfan2h 21.3% vs 22.2%, kong3h 21.2% vs 21.3%)
+const VARIANTS = { minfan1: 'minfan1h', minfan2: 'minfan2h', kong3: 'kong3h' };
 out.variants = [];
 for (const [v, dir] of Object.entries(VARIANTS)) {
   const rels = { standard_P: `simulator/results/${dir}/calibration.json`,

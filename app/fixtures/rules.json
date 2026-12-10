@@ -130,6 +130,7 @@
   "prune_distance": 1,
   "discard_bias": 0.7,
   "first_step_power": 0.5,
+  "hard_gaps": true,
   "progress_default": {
    "draw": [
     0.15,
@@ -183,7 +184,7 @@
   ],
   "switch_margin_rel": 0.1,
   "switch_margin_abs": 0.005,
-  "calibration_file": "results/std1209c/calibration.json",
+  "calibration_file": "results/std1210/calibration.json",
   "safety": {
    "enabled": false,
    "high_fan_threshold": 6,
@@ -210,11 +211,11 @@
   "switch_margin_rel": 0.1,
   "switch_margin_points": 0.5,
   "decline_win": false,
-  "calibration_P": "results/std1209c/ev/calib_P_A.json",
-  "calibration_V": "results/std1209c/ev/calib_V_A.json"
+  "calibration_P": "results/std1210/ev/calib_P_A.json",
+  "calibration_V": "results/std1210/ev/calib_V_A.json"
  },
  "_source": {
   "file": "simulator/config.yaml",
-  "sha256_12": "4e95dc543548"
+  "sha256_12": "c780f261942d"
  }
 }
