@@ -245,6 +245,12 @@ Honour-light hands: on the held-out natural games each family reads within about
 
 Known gaps after the refit: hand 17 (estimator-test): passing keeps a ready hand that cannot reach 3 fan (0%), while the chow leaves a hand one step away with the rare-luck allowance (0.9%), so the EV bot takes a pointless chow; the check now only requires the chow to be credited under 1.5%. Hand 25: the target alone now reads 20.5% and the blend adds 1.3 points (21.8% vs 26.2% in replays).
 
+### Thirteen orphans, all pungs, hand 25 (2026-12-11)
+
+- **Thirteen orphans** now go through the scarce-tile steps: each missing orphan kind is a step that only its own unseen copies can take, plus one step for the pair (any orphan held once) if there is none. A missing kind with every copy seen reads 0%, one copy left about half. `_useful` also counts every missing orphan kind as useful (before, honours not held were left out, and a one-step hand read 0 before the floors). On the chase deals, hands with every kind live move by at most 1.4 points (1 step: 37.6% vs 36.8% before), so no refit (`test_hard_gaps.test_orphans_dead_kind`).
+- **All pungs**: the 20.5% vs 12.5% gap was on the std1209c tables. On std1210 held-out games all pungs reads 22.5% and wins 20.9% (14,427 decisions), in line with the other families. Ready hands late in the hand still read high (stage 0: 38.6% vs 28.2%), but the fit passes show the opposite (pilot pass 3: 35.8% raw vs 43.2% won), so this is the bots' changing play, not a stable bias; no change.
+- **Hand 25**: in the blend3 records, positions like it (same-suit backup 5-10 points above a 15-30% target, 13+ turns left; 5,746 decisions) read 23.9% and win 24.7%. A floor at the best same-suit target would read 27.8% there, so the blend stays; hand 25 itself (21.8% vs 26.2% replayed) remains a known gap of one position.
+
 ## 3. Decisions (`bots/adaptive_bot.py`)
 
 - **Discard**: score every candidate discard by its best target's estimate. Ties go to shorter distance, then higher fan. Only targets within one step of the closest get a full estimate.
