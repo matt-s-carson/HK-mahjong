@@ -13,3 +13,7 @@ simulator/results/**
 __pycache__/
 *.pyc
 *.zip
+
+# Game library (library.py): chunk files are large; meta.json + config.yaml stay
+simulator/library/**/chunk_*
+simulator/library/**/*.tmp
