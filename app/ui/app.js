@@ -461,6 +461,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     }
     showCard('<h2>Joining ' + esc(code) + '…</h2><p>Connecting to the host’s browser.</p>');
     store(MP_KEY, { code: code, token: token, name: name, player: null });
+    st.guestCode = code;
     // the link stays in the address bar, so a refresh takes the seat back
     if (!/[?&]room=/.test(location.search)) history.replaceState(null, '', location.pathname + '?room=' + code);
     var ses = null, room = null, gotGame = false, left = false, tries = 0, token0 = st.token;
@@ -485,6 +486,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
           }
           ses.receive(m);
         },
+        onPick: function (seats) { pickCard(seats); },
         onRefused: function (m) { left = true; if (ses && ses.isDone()) return; onlineError(gotGame ? 'The table has closed' : 'Could not join ' + code, m.msg); },
         onClose: function () {
           if (left || r !== room || token0 !== st.token) return;
@@ -503,6 +505,23 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       });
     }
     connect();
+
+    /**
+     * The game has started and bots play some seats: choose one to take over
+     * (user's request 2026-12-11). Blinded on purpose: only where each seat is,
+     * no scores, hands or names, until you sit down.
+     */
+    function pickCard(seats) {
+      showCard('<h2>Table ' + esc(code) + ' is playing</h2><p>The game has already started. Bots are playing ' + (seats.length === 1 ? 'one seat' : 'these seats') +
+        '; pick one to take over. You will see the table once you sit down.</p>' +
+        '<div class="btns" style="justify-content:flex-start">' + seats.map(function (x) {
+          return '<button class="primary" data-take="' + x.player + '">' + esc(x.where.charAt(0).toUpperCase() + x.where.slice(1)) + '</button>';
+        }).join('') + '</div><div class="btns"><button class="secondary" id="leaveRoom">Leave</button></div>');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-take]'), function (b) {
+        b.onclick = function () { showCard('<h2>Taking the seat…</h2>'); room.take(+b.dataset.take); };
+      });
+      $('leaveRoom').onclick = function () { left = true; room.close(); store(MP_KEY, null); st.guest = null; history.replaceState(null, '', location.pathname); showSetup(); };
+    }
 
     function waitingCard(lb) {
       showCard('<h2>Table ' + esc(code) + '</h2><p>You have a seat. The game begins when the host presses Start.</p>' +
@@ -808,6 +827,16 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
     // top bar
     $('roundInfo').textContent = MODE_NAME[ses.mode] + ' · ' + T.WIND_NAMES[g.prevailing - 27] + ' round · hand ' + (m.handNo + 1) +
       (SS.isBaseHouse(ses.house, BASE_RULES) ? '' : ' · ' + houseSummary(ses.house));
+    // online: the table's code, and a link to invite someone to take over a bot (2026-12-11)
+    var tcode = ses.remote ? (st.room ? st.room.code : st.guestCode) : null;
+    if (tcode) {
+      var base = $('roundInfo').textContent;
+      $('roundInfo').innerHTML = esc(base) + ' · table <b>' + esc(tcode) + '</b>' + (ses.kinds.indexOf('bot') >= 0 ? ' <button class="secondary small" id="inviteBtn" title="Copy a link: whoever opens it can take over one of the bots">Invite</button>' : '');
+      if ($('inviteBtn')) $('inviteBtn').onclick = function () {
+        var link = location.origin + location.pathname + '?room=' + tcode;
+        try { navigator.clipboard.writeText(link); this.textContent = 'Link copied'; } catch (e) { prompt('Invite link', link); }
+      };
+    }
     $('scores').innerHTML = [0, 1, 2, 3].map(function (r) {
       var p = (ses.human + r) % 4;
       return '<span class="chip' + (r === 0 ? ' me' : '') + '">' + REL[r] + ' ' + signed(m.scores[p]) + '</span>';
@@ -886,6 +915,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       case 'wall': return 'Wall game';
       case 'away': return n + (n === 'You' ? ' lost the connection: a bot plays for you' : ' dropped out: a bot plays for them until they are back');
       case 'back': return n + (n === 'You' ? ' are back' : ' is back');
+      case 'joined': return n + (n === 'You' ? ' take over from a bot' : ' joins, taking over from a bot');
     }
     return e.type;
   }

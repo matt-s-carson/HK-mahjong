@@ -113,12 +113,19 @@ async function main() {
 
     room.start(seed);
     await wait(30);
-    // joining after the start is refused
-    let refused = null;
-    const late = new R.GuestRoom({ net, code, name: 'Late', onRefused: (m) => { refused = m; } });
-    await late.connect();
+    // a newcomer after the start takes over the only bot (2026-12-11): seated at once
+    const late = { player: null, ses: null };
+    late.ses = page(seed, (m) => late.room.send(m));
+    late.room = new R.GuestRoom({ net, code, name: 'Late', onWelcome: (p) => { late.player = p; }, onGame: (m) => late.ses.receive(m) });
+    await late.room.connect();
     await wait(150);
-    check(refused && refused.t === 'full', 'a new page after the start is turned away');
+    check(late.player === 3 && room.ref.isPerson(3) && room.ref.seats[3].name === 'Late', 'a newcomer takes over the only bot seat straight away');
+    // with every seat a person's, the next newcomer is turned away
+    let refused = null;
+    const late2 = new R.GuestRoom({ net, code, name: 'Later', onRefused: (m) => { refused = m; } });
+    await late2.connect();
+    await wait(150);
+    check(refused && refused.t === 'full', 'a newcomer when no bot is left is turned away');
 
     // friend 0 drops after a while and comes back with the token
     let dropped = false, back = false, dropped2 = false, back2 = false;
@@ -153,10 +160,60 @@ async function main() {
     await wait(30);
     check(back && room.ref.connected[1], `the friend got seat 1 back with the token`);
     check(sum.finished && sum.scores.reduce((a, b) => a + b, 0) === 0, `match finished, zero-sum (${sum.scores})`);
-    const all = [hostSes, guests[0].ses, guests[1].ses];
+    const all = [hostSes, guests[0].ses, guests[1].ses, late.ses];
     check(all.every((s) => s.isDone() && JSON.stringify(s.match.scores) === JSON.stringify(sum.scores)), 'host and both friends see the final scores');
     check(guests[0].ses.match.hands.length === sum.hands, `the returning friend has all ${sum.hands} hands`);
     check(all.every((s) => s.errors.length === 0), 'no answers refused: ' + all.map((s) => s.errors.join(';')));
+    room.close();
+  }
+
+  // several bots: the newcomer picks a seat from a blinded list (user's request 2026-12-11)
+  {
+    const net = fakeNet();
+    let hostSes = null;
+    const room = new R.HostRoom({ net, name: 'H', settings, rules: RULES, onLocal: (m) => later(() => hostSes.receive(copy(m))) });
+    hostSes = page('take-1', (m) => later(() => room.local(copy(m))));
+    const code = await room.open();
+    const f1 = { ses: null };
+    f1.ses = page('take-1', (m) => f1.room.send(m));
+    f1.room = new R.GuestRoom({ net, code, name: 'F', onGame: (m) => f1.ses.receive(m) });
+    await f1.room.connect();
+    await wait(150);
+    room.start('take-1');
+    await wait(300);
+    // two newcomers arrive while bots play seats 2 and 3; both see the list, both want seat 3
+    const mk = (name) => {
+      const n = { name, player: null, before: [], picks: [], ses: null };
+      n.ses = page('take-1', (m) => n.room.send(m));
+      n.room = new R.GuestRoom({ net, code, name,
+        onPick: (seats) => n.picks.push(seats), onWelcome: (p) => { n.player = p; },
+        onGame: (m) => { if (n.player === null) n.before.push(m.t); n.ses.receive(m); } });
+      return n;
+    };
+    const a = mk('Ann'), b = mk('Bob');
+    // anything the page is sent before it sits down
+    for (const n of [a, b]) {
+      const conn = await n.room.connect();
+      const orig = n.room.opts.onLobby;
+      n.room.opts.onLobby = (lb) => { if (n.player === null) n.before.push('lobby'); if (orig) orig(lb); };
+    }
+    await wait(150);
+    const p0 = a.picks[0] || [];
+    check(p0.length === 2 && p0.map((x) => x.player).join() === '2,3' && p0.every((x) => Object.keys(x).sort().join() === 'player,where'),
+      'a newcomer is offered the two bot seats, with only where each one sits: ' + JSON.stringify(p0));
+    check(a.player === null && a.before.length === 0, 'nothing about the game reaches the newcomer before they pick (' + a.before + ')');
+    a.room.take(3); b.room.take(3);
+    await wait(200);
+    check(a.player === 3 && b.player === 2, `the first to pick seat 3 gets it; the other is given the last bot seat (${a.player}, ${b.player})`);
+    const notes = hostSes.log.filter((e) => e.type === 'joined').map((e) => e.player).sort().join();
+    check(notes === '2,3', 'everyone sees who took over from a bot (' + notes + ')');
+    const sum = await room.done;
+    await wait(100);
+    const all = [hostSes, f1.ses, a.ses, b.ses];
+    check(sum.finished && all.every((s) => s.isDone() && JSON.stringify(s.match.scores) === JSON.stringify(sum.scores)),
+      'the game finishes with the newcomers playing, everyone sees the same scores');
+    check(all.every((s) => s.errors.length === 0), 'no answers refused: ' + all.map((s) => s.errors.join(';')));
+    check(a.ses.acked >= a.ses.match.hands.length - 1, 'a newcomer is not shown the hands played before they sat down');
     room.close();
   }
 

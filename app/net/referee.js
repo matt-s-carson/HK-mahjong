@@ -341,7 +341,23 @@
     this._flush();
   };
 
-  /** A public note in everyone's log: someone left ('away') or came back ('back'). */
+  /**
+   * A newcomer takes over a bot's seat in a game in progress (user's request
+   * 2026-12-11). The seat becomes a person's; the bot that was playing it
+   * stays as their stand-in, so if they drop it carries on as before. Call
+   * connect(p) afterwards to send them the table.
+   */
+  Referee.prototype.takeOver = function (p, name) {
+    var s = this.seats[p];
+    if (!s || s.kind !== 'bot') throw new Error('seat ' + p + ' is not a bot');
+    this.seats[p] = { kind: 'human', name: name || 'Player ' + (p + 1), sub: { type: s.type, difficulty: s.difficulty } };
+    this.subs[p] = this.match.bots[p];
+    // they did not see the hands played before they arrived
+    this.nextSeen[p] = this.handSnaps.length - 1;
+    this._note('joined', p);
+  };
+
+  /** A public note in everyone's log: someone left ('away'), came back ('back') or took over a bot ('joined'). */
   Referee.prototype._note = function (type, p) {
     var ev = { type: type, player: p, hand: this.match.handNo };
     this.log.push(ev);
@@ -512,7 +528,9 @@
       if (!w.closed) await w.done;
       if (w.asked[p]) return this._fromWindow(req);
     }
-    if (!this.isLive(p)) {
+    // a claim question for someone who was not asked in the window (they
+    // joined or came back after the discard) is answered by their stand-in
+    if (!this.isLive(p) || claimPhase) {
       if (req.type === 'discard') await this._sleep(this.botDelayMs);
       var bot = this.isPerson(p) ? this.subs[p] : this.match.bots[p];
       return S.botAnswer(bot, this.match.game, req);

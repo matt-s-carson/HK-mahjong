@@ -24,7 +24,13 @@
  * much longer than that is treated as dropped (a closed laptop or a lost
  * network does not always close the connection properly).
  *
- * Messages, guest -> host: {t:'hello', name, token}, {t:'act'|'next', ...} (game), {t:'ping'}
+ * Taking over a bot (2026-12-11): a newcomer who arrives after the start, when
+ * bots are playing some seats, is sent {t:'pick', seats: [{player, where}]}
+ * (only where each bot sits: no scores, hands or names, so nothing about the
+ * game shows before they sit down) and answers {t:'take', player}. With only
+ * one bot seat they are seated straight away.
+ *
+ * Messages, guest -> host: {t:'hello', name, token}, {t:'take', player}, {t:'act'|'next', ...} (game), {t:'ping'}
  * host -> guest: {t:'welcome', player, token}, {t:'full'|'kicked', msg},
  *                {t:'lobby', lobby}, game messages {t:'state'|'hand'|'error'}
  *
@@ -43,6 +49,7 @@
   // user's report of a player dropped mid-game, 2026-12-10: a tab in the
   // background or a busy host page can go quiet for a while).
   var PING_MS = 3000, DEAD_MS = 30000;
+  var WHERE = ['the host’s seat', 'the host’s right', 'across from the host', 'the host’s left'];
 
   /**
    * setInterval that keeps ticking in a background tab: browsers slow a hidden
@@ -140,12 +147,13 @@
   };
 
   HostRoom.prototype._onConnect = function (conn) {
-    var self = this, player = null;
+    var self = this, player = null, hello = null;
     conn.onMessage(function (msg) {
       if (!msg || typeof msg !== 'object') return;
       if (player !== null && self.conns[player] === conn) self.seen[player] = Date.now();
       if (player === null) {
-        if (msg.t === 'hello') player = self._hello(conn, msg);
+        if (msg.t === 'hello') { hello = msg; player = self._hello(conn, msg); }
+        else if (msg.t === 'take' && hello) player = self._take(conn, hello, msg.player);
         return;
       }
       if (self.conns[player] !== conn) return;          // an old connection of a player who came back
@@ -169,6 +177,9 @@
       var away = [], nm = cleanName(msg.name, '').toLowerCase();
       for (i = 1; i < 4; i++) if (this.seats[i] && this.seats[i].kind === 'guest' && (!this.conns[i] || Date.now() - this.seen[i] > 2 * this.pingMs)) away.push(i);
       var named = away.filter(function (q) { return nm && this.seats[q].name.toLowerCase() === nm; }, this);
+      // seats bots are playing: a newcomer may take one over (2026-12-11)
+      var bots = this.botSeats();
+      if (!named.length && bots.length) return this._offer(conn, msg, bots);
       var back = named.length === 1 ? named[0] : away.length === 1 ? away[0] : -1;
       if (back > 0) {
         p = back;
@@ -198,6 +209,41 @@
     this.seen[p] = Date.now();
     conn.send({ t: 'welcome', player: p, token: this.tokens[p], code: this.code });
     if (this.started) this.ref.connect(p);
+    this._changed();
+    return p;
+  };
+
+  /** Seats bots are playing in the game in progress. */
+  HostRoom.prototype.botSeats = function () {
+    var out = [];
+    if (this.started && this.ref && !this.ref.done) for (var p = 1; p < 4; p++) if (!this.seats[p]) out.push(p);
+    return out;
+  };
+
+  /** Offer a newcomer the bot seats (blinded); one seat is taken at once. Returns the player or null. */
+  HostRoom.prototype._offer = function (conn, msg, bots) {
+    if (bots.length === 1) return this._take(conn, msg, bots[0]);
+    conn.send({ t: 'pick', code: this.code, seats: bots.map(function (p) { return { player: p, where: WHERE[p] }; }) });
+    return null;
+  };
+
+  /** Seat a newcomer in bot seat p of the game in progress. Returns p, or null if that seat is gone. */
+  HostRoom.prototype._take = function (conn, msg, p) {
+    var bots = this.botSeats();
+    p = +p;
+    if (bots.indexOf(p) < 0) {
+      if (bots.length) return this._offer(conn, msg, bots);    // someone else was quicker: pick again
+      conn.send({ t: 'full', msg: 'Every seat is taken now.' });
+      return null;
+    }
+    this.tokens[p] = typeof msg.token === 'string' && /^[a-z0-9]{8,64}$/.test(msg.token) ? msg.token : newToken(this.opts.rand);
+    this.seats[p] = { kind: 'guest', name: cleanName(msg.name, 'Player ' + (p + 1)), connected: true };
+    this.conns[p] = conn;
+    this.seen[p] = Date.now();
+    this.ref.takeOver(p, this.seats[p].name);
+    conn.send({ t: 'welcome', player: p, token: this.tokens[p], code: this.code });
+    this.ref.connect(p);
+    this.ref._flush();
     this._changed();
     return p;
   };
@@ -332,6 +378,7 @@
       if (msg.t === 'welcome') { self.player = msg.player; if (o.onWelcome) o.onWelcome(msg.player, msg.token); }
       else if (msg.t === 'lobby') { self.lobby = msg.lobby; if (o.onLobby) o.onLobby(msg.lobby); }
       else if (msg.t === 'full' || msg.t === 'kicked') { self.closed = true; if (o.onRefused) o.onRefused(msg); }
+      else if (msg.t === 'pick') { if (o.onPick) o.onPick(msg.seats); }
       else if (msg.t === 'state' || msg.t === 'hand' || msg.t === 'error') { if (o.onGame) o.onGame(msg); }
     });
     conn.onClose(function () { self.pinger.stop(); if (o.onClose) o.onClose(); });
@@ -340,6 +387,8 @@
   };
 
   GuestRoom.prototype.send = function (msg) { if (this.conn) this.conn.send(msg); };
+  /** Answer a pick: take over the bot in seat p. */
+  GuestRoom.prototype.take = function (p) { this.send({ t: 'take', player: p }); };
   GuestRoom.prototype.close = function () { this.closed = true; if (this.pinger) this.pinger.stop(); if (this.conn) this.conn.close(); };
 
   return { newToken: newToken, HostRoom: HostRoom, GuestRoom: GuestRoom, newCode: newCode, normCode: normCode, peerId: peerId, cleanName: cleanName };
