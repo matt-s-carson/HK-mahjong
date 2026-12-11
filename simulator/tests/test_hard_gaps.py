@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import yaml_lite
 from estimator import Estimator, TurnContext
-from hand import JADE_PLANS, Plan, MODE_PUNGS, value_honors
+from hand import JADE_PLANS, ORPHANS_PLAN, Plan, MODE_PUNGS, value_honors
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JADE = JADE_PLANS[0]                     # bamboo (18-26) + green dragon (32)
@@ -89,6 +89,24 @@ class HardGaps(unittest.TestCase):
         self.assertEqual(Estimator.hard_needs(plan, spare, [], ctx_for(self.cfg, spare)), [])
         tight = hand([0, 0, 0, 5, 5, 5, 9, 9, 9, 14, 14, 20, 20])     # eye + one pair to grow
         self.assertEqual(Estimator.hard_needs(plan, tight, [], ctx_for(self.cfg, tight)), [(2, 2)])
+
+    def test_orphans_dead_kind(self):
+        # 2 steps from ready: 11 kinds, a pair of East, missing Red and White
+        c = hand([0, 8, 9, 17, 18, 26, 27, 27, 28, 29, 30, 32, 0])
+        missing = [t for t in (0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33) if c[t] == 0]
+        self.assertEqual(len(missing), 2)
+        steps = Estimator.hard_needs(ORPHANS_PLAN, c, [], ctx_for(self.cfg, c))
+        self.assertEqual(len(steps), ORPHANS_PLAN.shanten(c, []) + 1)
+        live = self.est.raw(ORPHANS_PLAN, c, [], ctx_for(self.cfg, c))
+        unseen = [4 - v for v in c]
+        unseen[missing[0]] = 0            # every copy of one missing kind is seen
+        dead = self.est.raw(ORPHANS_PLAN, c, [], ctx_for(self.cfg, c, unseen))
+        self.assertGreater(live, 0.001)
+        self.assertLess(dead, 1e-9)
+        self.assertGreater(self.old.raw(ORPHANS_PLAN, c, [], ctx_for(self.cfg, c, unseen)), 0.001)
+        unseen[missing[0]] = 1            # one copy left reads lower than four
+        one = self.est.raw(ORPHANS_PLAN, c, [], ctx_for(self.cfg, c, unseen))
+        self.assertTrue(dead < one < live, (dead, one, live))
 
 
 if __name__ == "__main__":

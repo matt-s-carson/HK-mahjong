@@ -27,6 +27,8 @@ import os
 import re
 
 from hand import INF, MODE_CHOWS, MODE_PUNGS, relevant_kinds, is_complete, value_honors
+
+ORPHAN_KINDS = (0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33)
 from scoring import Ctx, score, _flower_items
 
 # Share of the typical legal-win rate kept when a hand that is not ready yet
@@ -346,6 +348,10 @@ class Estimator:
         allowed = _ALLOWED.get(plan.name)
         if allowed is None:
             allowed = _ALLOWED[plan.name] = frozenset(t for t in range(34) if plan.allows_kind(t))
+        if plan.kind == "orphans":
+            # every missing orphan kind helps, held or not (2026-12-11: the
+            # neighbours of tiles held left out honours not yet held)
+            cand = cand | set(ORPHAN_KINDS)
         if len(allowed) < 34:
             # A restricted target (flush, jade...) is often limited by how many
             # usable tiles the hand holds (hand.shanten_std), and then any
@@ -390,6 +396,14 @@ class Estimator:
         claim mass counts kinds whose next tile turns a held pair into a
         pung. The likeliest kind is taken first each time, so later steps
         are the scarce ones."""
+        if plan.kind == "orphans":
+            # Thirteen orphans (2026-12-11): every missing kind needs one of its
+            # own live copies, and without a pair one more copy of a kind held
+            # once. A kind whose copies are all seen makes the hand dead.
+            queues = [[(ctx.unseen[t], False)] for t in ORPHAN_KINDS if c[t] == 0]
+            if not any(c[t] >= 2 for t in ORPHAN_KINDS):
+                queues.append([(sum(ctx.unseen[t] for t in ORPHAN_KINDS if c[t] == 1), False)])
+            return Estimator._parallel(queues)
         if plan.kind != "std":
             return []
         queues = []                       # per kind: [(live copies, makes pung)]
@@ -417,6 +431,11 @@ class Estimator:
                 # grows first will do, so no kind is a bottleneck).
                 queues += [[(u, True)] for u in pairs]
                 queues += [[(u, False), (max(0, u - 1), True)] for u in singles]
+        return Estimator._parallel(queues)
+
+    @staticmethod
+    def _parallel(queues):
+        """Steps of kinds growing in parallel (see hard_needs)."""
         steps = []
         while queues:
             draw = sum(q[0][0] for q in queues)

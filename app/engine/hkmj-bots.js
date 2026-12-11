@@ -427,8 +427,19 @@
    *  claim mass]] in the order expected, the likeliest kind first, kinds
    *  growing in parallel (estimator.py hard_needs, 2026-12-10 chase study). */
   Estimator.hardNeeds = function (plan, c, melds, ctx) {
-    if (plan.kind !== 'std') return [];
     var queues = [], melded = {}, i, k;
+    if (plan.kind === 'orphans') {
+      // thirteen orphans (2026-12-11; estimator.py hard_needs)
+      var pair = false, once = 0;
+      ORPHANS.forEach(function (t) {
+        if (c[t] === 0) queues.push([[ctx.unseen[t], false]]);
+        else if (c[t] >= 2) pair = true;
+        else once += ctx.unseen[t];
+      });
+      if (!pair) queues.push([[once, false]]);
+      return Estimator.parallel(queues);
+    }
+    if (plan.kind !== 'std') return [];
     melds.forEach(function (m) { if (m[0] !== 'chow') melded[m[1]] = true; });
     plan.forced.forEach(function (f) {
       if (melded[f]) return;
@@ -454,7 +465,12 @@
         singles.forEach(function (u) { queues.push([[u, false], [Math.max(0, u - 1), true]]); });
       }
     }
-    var steps = [];
+    return Estimator.parallel(queues);
+  };
+
+  /** Steps of kinds growing in parallel (see hardNeeds). */
+  Estimator.parallel = function (queues) {
+    var steps = [], i;
     while (queues.length) {
       var draw = 0, claim = 0, best = 0;
       for (i = 0; i < queues.length; i++) {
@@ -491,6 +507,8 @@
     if (!plan._allowedKinds) { plan._allowedKinds = []; for (var a = 0; a < N_KINDS; a++) if (plan.allowsKind(a)) plan._allowedKinds.push(a); }
     // restricted targets: any usable tile can help (estimator.py _useful, 2026-12-07)
     if (plan._allowedKinds.length < N_KINDS) plan._allowedKinds.forEach(function (a) { relSet.add(a); });
+    // thirteen orphans: every missing orphan kind helps, held or not (2026-12-11)
+    if (plan.kind === 'orphans') ORPHANS.forEach(function (t) { relSet.add(t); });
     var rel = Array.from(relSet).sort(function (a, b) { return a - b; });
     for (var i = 0; i < rel.length; i++) {
       var t = rel[i], u = ctx.unseen[t];
