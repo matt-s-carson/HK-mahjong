@@ -1216,6 +1216,7 @@ var RULES_FLOWERS = !!(RULES.table && RULES.table.flower_table);   // seat flowe
       b.onclick = function () { showRules(rules, b.getAttribute('data-tab'), back); };
     });
     $('rulesClose').onclick = function () { back(); };
+    $('rulesX').onclick = function () { back(); };
   }
 
   // ---------------------------------------------------------------- lifetime stats card

@@ -204,6 +204,7 @@
     return '<div class="rtabs" role="tablist">' +
       '<button class="rtab' + (tab === 'scoring' ? ' on' : '') + '" data-tab="scoring" role="tab" aria-selected="' + (tab === 'scoring') + '">Scoring</button>' +
       '<button class="rtab' + (tab === 'howto' ? ' on' : '') + '" data-tab="howto" role="tab" aria-selected="' + (tab === 'howto') + '">How to Play</button>' +
+      '<button class="rx" id="rulesX" title="Close" aria-label="Close">×</button>' +
       '</div><div class="rbody">' + (tab === 'howto' ? howto(rules) : scoring(rules)) + '</div>' +
       '<div class="btns"><button class="primary" id="rulesClose">Close</button></div>';
   }

@@ -137,7 +137,11 @@
   .card summary { cursor: pointer; color: var(--card-muted); }
   .card .reveal { display: grid; grid-template-columns: 70px 1fr; gap: 8px 10px; align-items: center; margin-top: 8px; }
   /* scoring and how-to-play card (ui/rules.js) */
-  .card .rtabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--card-line); }
+  /* the tab bar and its close X stay at the top while the card scrolls (user, 2026-12-11) */
+  .card .rtabs { display: flex; gap: 6px; margin: -22px -24px 12px; padding: 10px 24px 0; border-bottom: 1px solid var(--card-line);
+    position: sticky; top: -22px; background: var(--card); z-index: 2; }
+  .card .rx { margin-left: auto; background: none; border: 0; font-size: 28px; line-height: 1; padding: 4px 8px 8px; color: var(--card-muted); cursor: pointer; }
+  .card .rx:hover { color: var(--card-ink); }
   .card .rtab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; font: inherit; font-weight: 600; color: var(--card-muted); cursor: pointer; }
   .card .rtab.on { color: var(--card-ink); border-bottom-color: #1f7a3a; }
   .card .rtable td { vertical-align: top; }
